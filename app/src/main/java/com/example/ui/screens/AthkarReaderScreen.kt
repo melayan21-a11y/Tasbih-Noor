@@ -39,7 +39,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -199,18 +198,7 @@ fun AthkarReaderScreen(
                     }
                 }
 
-                IconButton(
-                    onClick = {
-                        viewModel.audioHapticManager.speakRecitation(currentItem.arabicText, currentItem.transliteration)
-                    },
-                    modifier = Modifier.testTag("athkar_speak_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.VolumeUp,
-                        contentDescription = "Recite",
-                        tint = palette.accent
-                    )
-                }
+                Spacer(modifier = Modifier.size(48.dp))
             }
 
             Spacer(modifier = Modifier.height(4.dp))

@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -1055,18 +1054,6 @@ fun TasbihMainScreen(
                             imageVector = Icons.Default.Undo,
                             contentDescription = "Undo last bead",
                             tint = if (isNightMode) palette.accentLight else palette.textPrimary
-                        )
-                    }
-
-                    // Speak Pronunciation / Recitation
-                    IconButton(
-                        onClick = { viewModel.speakCurrentDhikr() },
-                        modifier = Modifier.testTag("speak_audio_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.VolumeUp,
-                            contentDescription = "Listen to pronunciation",
-                            tint = palette.accent
                         )
                     }
 

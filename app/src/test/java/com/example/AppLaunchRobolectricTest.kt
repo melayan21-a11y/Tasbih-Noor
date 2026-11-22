@@ -146,7 +146,7 @@ class AppLaunchRobolectricTest {
         composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("daily_goal_card"))
         composeTestRule.onNodeWithTag("daily_goal_card").assertIsDisplayed()
 
-        // Open Settings and interact with Bead Materials, Islamic Bead Craft, Sound, Chimes, Voice, and Themes
+        // Open Settings and interact with Bead Materials, Islamic Bead Craft, Sound, Chimes, and Themes
         composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
         composeTestRule.waitForIdle()
 
@@ -192,18 +192,6 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("noor_ripple_switch").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("noor_ripple_switch").performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("voice_lang_english"))
-        composeTestRule.onNodeWithTag("voice_lang_english").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("voice_lang_arabic").performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("cadence_reflective"))
-        composeTestRule.onNodeWithTag("cadence_reflective").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("cadence_natural").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("theme_chip_kaaba_kiswah"))

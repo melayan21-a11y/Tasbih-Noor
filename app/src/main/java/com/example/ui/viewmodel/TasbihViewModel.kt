@@ -31,9 +31,7 @@ import com.example.ui.theme.AppThemeStyle
 import com.example.util.AudioHapticManager
 import com.example.util.HapticIntensity
 import com.example.util.SoundEffectType
-import com.example.util.SpeechCadence
 import com.example.util.TasbihPreferences
-import com.example.util.VoiceEngineState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -217,15 +215,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     private var milestoneDismissJob: Job? = null
     private var lastCelebratedGoalDate: String? = null
 
-    // Auto-Guide & Natural Voice Engine
-    val voiceState: StateFlow<VoiceEngineState> = audioHapticManager.voiceState
-
-    private val _speechCadence = MutableStateFlow(preferences.speechCadence)
-    val speechCadence: StateFlow<SpeechCadence> = _speechCadence.asStateFlow()
-
-    private val _preferArabicVoice = MutableStateFlow(preferences.preferArabicVoice)
-    val preferArabicVoice: StateFlow<Boolean> = _preferArabicVoice.asStateFlow()
-
+    // Auto-Guide Pacing Mode
     private val _isAutoGuiding = MutableStateFlow(false)
     val isAutoGuiding: StateFlow<Boolean> = _isAutoGuiding.asStateFlow()
 
@@ -288,11 +278,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     val prayerTimesResult: StateFlow<PrayerTimesResult> = _prayerTimesResult.asStateFlow()
 
     init {
-        audioHapticManager.applyVoicePreferences(
-            selectedVoiceName = preferences.selectedVoiceName,
-            cadence = preferences.speechCadence,
-            preferArabic = preferences.preferArabicVoice
-        )
         viewModelScope.launch {
             repository.ensureDefaultAdhkarPopulated()
             // Restore previously selected Dhikr
@@ -789,11 +774,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         _isAutoGuiding.value = true
         autoGuideJob?.cancel()
         autoGuideJob = viewModelScope.launch {
-            val dhikr = _selectedDhikr.value ?: allDhikrs.value.firstOrNull()
             while (isActive && _isAutoGuiding.value) {
-                if (dhikr != null) {
-                    audioHapticManager.speakRecitation(dhikr.arabicText, dhikr.transliteration)
-                }
                 delay(600)
                 onBeadPulled()
                 val waitMillis = (_autoGuideSpeedSeconds.value * 1000).toLong()
@@ -806,47 +787,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         _isAutoGuiding.value = false
         autoGuideJob?.cancel()
         autoGuideJob = null
-        audioHapticManager.stopRecitation()
-    }
-
-    fun speakCurrentDhikr() {
-        val dhikr = _selectedDhikr.value ?: allDhikrs.value.firstOrNull() ?: return
-        audioHapticManager.speakRecitation(dhikr.arabicText, dhikr.transliteration)
-    }
-
-    fun selectTtsVoice(voiceName: String?) {
-        preferences.selectedVoiceName = voiceName
-        audioHapticManager.applyVoicePreferences(
-            selectedVoiceName = voiceName,
-            cadence = _speechCadence.value,
-            preferArabic = _preferArabicVoice.value
-        )
-    }
-
-    fun setSpeechCadence(cadence: SpeechCadence) {
-        _speechCadence.value = cadence
-        preferences.speechCadence = cadence
-        audioHapticManager.applyVoicePreferences(
-            selectedVoiceName = preferences.selectedVoiceName,
-            cadence = cadence,
-            preferArabic = _preferArabicVoice.value
-        )
-    }
-
-    fun setPreferArabicVoice(preferArabic: Boolean) {
-        _preferArabicVoice.value = preferArabic
-        preferences.preferArabicVoice = preferArabic
-        // Reset explicit override if language changed so auto-selection picks best voice for that language
-        preferences.selectedVoiceName = null
-        audioHapticManager.applyVoicePreferences(
-            selectedVoiceName = null,
-            cadence = _speechCadence.value,
-            preferArabic = preferArabic
-        )
-    }
-
-    fun refreshVoices() {
-        audioHapticManager.refreshAndApplyVoice()
     }
 
     fun addCustomDhikr(

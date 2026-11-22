@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -705,9 +704,6 @@ fun DhikrLibraryScreen(
                         viewModel.selectDhikr(item)
                         onDhikrSelected(item)
                     },
-                    onPlayAudio = {
-                        viewModel.audioHapticManager.speakRecitation(item.arabicText, item.transliteration)
-                    },
                     onDelete = if (item.isCustom) {
                         { viewModel.deleteDhikr(item) }
                     } else null
@@ -761,7 +757,6 @@ private fun DhikrCard(
     isActive: Boolean,
     palette: AppThemeStyle,
     onSelect: () -> Unit,
-    onPlayAudio: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
     val headingColor = if (palette.isDark) palette.accentLight else palette.textPrimary
@@ -812,31 +807,17 @@ private fun DhikrCard(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) {
                     IconButton(
-                        onClick = onPlayAudio,
+                        onClick = onDelete,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.VolumeUp,
-                            contentDescription = "Listen to audio",
-                            tint = palette.accent,
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete custom dhikr",
+                            tint = Color(0xFFE57373),
                             modifier = Modifier.size(18.dp)
                         )
-                    }
-
-                    if (onDelete != null) {
-                        IconButton(
-                            onClick = onDelete,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete custom dhikr",
-                                tint = Color(0xFFE57373),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
                     }
                 }
             }

@@ -187,29 +187,6 @@ class TasbihPreferences(context: Context) {
         get() = prefs.getInt(KEY_WIDGET_REMINDER_INDEX, 0)
         set(value) = prefs.edit().putInt(KEY_WIDGET_REMINDER_INDEX, value).apply()
 
-    // Recitation Voice Preferences
-    var selectedVoiceName: String?
-        get() = prefs.getString(KEY_SELECTED_VOICE_NAME, null)
-        set(value) {
-            if (value == null) prefs.edit().remove(KEY_SELECTED_VOICE_NAME).apply()
-            else prefs.edit().putString(KEY_SELECTED_VOICE_NAME, value).apply()
-        }
-
-    var speechCadence: SpeechCadence
-        get() {
-            val name = prefs.getString(KEY_SPEECH_CADENCE, SpeechCadence.NATURAL.name)
-            return try {
-                SpeechCadence.valueOf(name ?: SpeechCadence.NATURAL.name)
-            } catch (_: Exception) {
-                SpeechCadence.NATURAL
-            }
-        }
-        set(value) = prefs.edit().putString(KEY_SPEECH_CADENCE, value.name).apply()
-
-    var preferArabicVoice: Boolean
-        get() = prefs.getBoolean(KEY_PREFER_ARABIC_VOICE, true)
-        set(value) = prefs.edit().putBoolean(KEY_PREFER_ARABIC_VOICE, value).apply()
-
     // Daily Target Goal & Sanctuary Focus / Chimes
     var dailyGoalTarget: Int
         get() = prefs.getInt(KEY_DAILY_GOAL_TARGET, 300).coerceAtLeast(10)
@@ -252,9 +229,6 @@ class TasbihPreferences(context: Context) {
         private const val KEY_WIDGET_TODAY_COUNT = "pref_widget_today_count"
         private const val KEY_WIDGET_STREAK_DAYS = "pref_widget_streak_days"
         private const val KEY_WIDGET_REMINDER_INDEX = "pref_widget_reminder_index"
-        private const val KEY_SELECTED_VOICE_NAME = "pref_selected_voice_name"
-        private const val KEY_SPEECH_CADENCE = "pref_speech_cadence"
-        private const val KEY_PREFER_ARABIC_VOICE = "pref_prefer_arabic_voice"
         private const val KEY_DAILY_GOAL_TARGET = "pref_daily_goal_target"
         private const val KEY_MILESTONE_CHIME_ENABLED = "pref_milestone_chime_enabled"
         private const val KEY_FOCUS_MODE = "pref_focus_mode"

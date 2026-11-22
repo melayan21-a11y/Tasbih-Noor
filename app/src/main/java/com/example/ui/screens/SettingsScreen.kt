@@ -32,13 +32,10 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.StayCurrentPortrait
@@ -89,8 +86,6 @@ import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
 import com.example.util.HapticIntensity
 import com.example.util.SoundEffectType
-import com.example.util.SpeechCadence
-import com.example.util.VoiceQualityTier
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,9 +108,6 @@ fun SettingsScreen(
     val milestoneChimeEnabled by viewModel.milestoneChimeEnabled.collectAsState()
     val noorRippleEnabled by viewModel.noorRippleEnabled.collectAsState()
     val reminders by viewModel.reminders.collectAsState()
-    val voiceState by viewModel.voiceState.collectAsState()
-    val speechCadence by viewModel.speechCadence.collectAsState()
-    val preferArabicVoice by viewModel.preferArabicVoice.collectAsState()
 
     val cardHeadingColor = if (palette.isDark) palette.accentLight else palette.textPrimary
 
@@ -866,252 +858,6 @@ fun SettingsScreen(
                                 ),
                                 modifier = Modifier.testTag("noor_ripple_switch")
                             )
-                        }
-                    }
-                }
-            }
-
-            // Recitation Voice & Natural Audio Card
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("recitation_voice_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.RecordVoiceOver,
-                                contentDescription = "Recitation Voice",
-                                tint = palette.accent
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Recitation Voice & Natural Audio",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = cardHeadingColor
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = palette.surfaceVariant.copy(alpha = 0.75f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = voiceState.activeVoiceLabel,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = cardHeadingColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = when (voiceState.qualityTier) {
-                                            VoiceQualityTier.HD_NEURAL -> palette.accent
-                                            VoiceQualityTier.STANDARD -> Color(0xFF455A64)
-                                            VoiceQualityTier.SYNTHESIZER_FALLBACK -> Color(0xFFE65100)
-                                        }
-                                    ) {
-                                        Text(
-                                            text = voiceState.qualityTier.label,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (voiceState.qualityTier == VoiceQualityTier.HD_NEURAL) palette.onPrimaryColor else Color.White,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                                if (voiceState.qualityTier == VoiceQualityTier.SYNTHESIZER_FALLBACK) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "Your phone is currently using a basic offline synthesizer. Tap 'Install HD Voices' below to download Google's free natural Arabic voice pack.",
-                                        fontSize = 11.sp,
-                                        color = if (isNightMode) Color.White.copy(alpha = 0.78f) else Color(0xFFBF360C)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "Recitation Language",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(true to "Arabic Voice", false to "English Translit").forEach { (isArabic, label) ->
-                                val isSelected = preferArabicVoice == isArabic
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) palette.accent else palette.surfaceVariant.copy(alpha = 0.75f),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { viewModel.setPreferArabicVoice(isArabic) }
-                                        .testTag(if (isArabic) "voice_lang_arabic" else "voice_lang_english")
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) palette.onPrimaryColor else palette.textPrimary.copy(alpha = 0.85f),
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 9.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "Recitation Cadence",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            SpeechCadence.entries.forEach { cadence ->
-                                val isSelected = speechCadence == cadence
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) palette.accent else palette.surfaceVariant.copy(alpha = 0.75f),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { viewModel.setSpeechCadence(cadence) }
-                                        .testTag("cadence_${cadence.name.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = "${cadence.label} (${cadence.rate}x)",
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) palette.onPrimaryColor else palette.textPrimary.copy(alpha = 0.85f),
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (voiceState.availableVoices.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "Installed System Voices",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                val isAuto = voiceState.selectedVoiceName == null
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isAuto) palette.primaryContainer else Color.Transparent,
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (isAuto) palette.accent else palette.cardBorder
-                                    ),
-                                    modifier = Modifier
-                                        .clickable { viewModel.selectTtsVoice(null) }
-                                        .testTag("voice_option_auto")
-                                ) {
-                                    Text(
-                                        text = "Auto Best HD",
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isAuto) FontWeight.Bold else FontWeight.Normal,
-                                        color = cardHeadingColor,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-
-                                voiceState.availableVoices.take(6).forEach { option ->
-                                    val selected = voiceState.selectedVoiceName == option.name
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (selected) palette.primaryContainer else Color.Transparent,
-                                        border = androidx.compose.foundation.BorderStroke(
-                                            1.dp,
-                                            if (selected) palette.accent else palette.cardBorder
-                                        ),
-                                        modifier = Modifier.clickable { viewModel.selectTtsVoice(option.name) }
-                                    ) {
-                                        Text(
-                                            text = option.displayLabel,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            color = palette.textPrimary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = { viewModel.speakCurrentDhikr() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.accent,
-                                    contentColor = palette.onPrimaryColor
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("test_voice_btn")
-                            ) {
-                                Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Test Voice", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            OutlinedButton(
-                                onClick = { viewModel.audioHapticManager.openTtsVoiceInstaller(context) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("install_hd_voices_btn")
-                            ) {
-                                Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Install HD Voices", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
                         }
                     }
                 }

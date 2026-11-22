@@ -1,7 +1,6 @@
 package com.example.util
 
 import android.content.Context
-import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -10,20 +9,14 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
@@ -46,36 +39,6 @@ enum class HapticIntensity {
     STRONG
 }
 
-enum class SpeechCadence(val label: String, val rate: Float) {
-    REFLECTIVE("Reflective", 0.88f),
-    NATURAL("Natural", 0.98f),
-    BRISK("Brisk", 1.08f)
-}
-
-enum class VoiceQualityTier(val label: String) {
-    HD_NEURAL("HD Natural Voice"),
-    STANDARD("Standard System Voice"),
-    SYNTHESIZER_FALLBACK("Legacy Offline Synth")
-}
-
-data class VoiceOption(
-    val name: String,
-    val displayLabel: String,
-    val languageTag: String,
-    val quality: Int,
-    val isNetworkRequired: Boolean,
-    val isArabic: Boolean
-)
-
-data class VoiceEngineState(
-    val isReady: Boolean = false,
-    val isArabicSupported: Boolean = false,
-    val activeVoiceLabel: String = "Initializing...",
-    val qualityTier: VoiceQualityTier = VoiceQualityTier.STANDARD,
-    val selectedVoiceName: String? = null,
-    val availableVoices: List<VoiceOption> = emptyList()
-)
-
 class AudioHapticManager(private val context: Context) {
 
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -85,17 +48,6 @@ class AudioHapticManager(private val context: Context) {
         @Suppress("DEPRECATION")
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
-
-    private var tts: TextToSpeech? = null
-    private var isTtsReady = false
-    private var isArabicSupported = false
-
-    private var preferredVoiceName: String? = null
-    private var speechCadence: SpeechCadence = SpeechCadence.NATURAL
-    private var preferArabicVoice: Boolean = true
-
-    private val _voiceState = MutableStateFlow(VoiceEngineState())
-    val voiceState: StateFlow<VoiceEngineState> = _voiceState.asStateFlow()
 
     private val audioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -117,223 +69,7 @@ class AudioHapticManager(private val context: Context) {
     private val sampleRate = 44100
 
     init {
-        initTts()
         initSoundEffects()
-    }
-
-    private fun initTts() {
-        try {
-            tts = TextToSpeech(context.applicationContext) { status ->
-                try {
-                    if (status == TextToSpeech.SUCCESS) {
-                        isTtsReady = true
-                        refreshAndApplyVoice()
-                    } else {
-                        _voiceState.value = VoiceEngineState(
-                            isReady = false,
-                            activeVoiceLabel = "Speech Engine Unavailable",
-                            qualityTier = VoiceQualityTier.SYNTHESIZER_FALLBACK
-                        )
-                    }
-                } catch (t: Throwable) {
-                    Log.e("AudioHapticManager", "TTS onInit error", t)
-                    _voiceState.value = VoiceEngineState(
-                        isReady = false,
-                        activeVoiceLabel = "System Voice Fallback",
-                        qualityTier = VoiceQualityTier.SYNTHESIZER_FALLBACK
-                    )
-                }
-            }
-        } catch (t: Throwable) {
-            Log.e("AudioHapticManager", "TTS init failed", t)
-        }
-    }
-
-    fun applyVoicePreferences(
-        selectedVoiceName: String?,
-        cadence: SpeechCadence,
-        preferArabic: Boolean
-    ) {
-        this.preferredVoiceName = selectedVoiceName
-        this.speechCadence = cadence
-        this.preferArabicVoice = preferArabic
-        if (isTtsReady) {
-            refreshAndApplyVoice()
-        }
-    }
-
-    fun refreshAndApplyVoice() {
-        val engine = tts ?: return
-        if (!isTtsReady) return
-
-        try {
-            val arLocale = Locale.forLanguageTag("ar-SA")
-            val genericArLocale = Locale.forLanguageTag("ar")
-            val arAvail = try {
-                maxOf(
-                    engine.isLanguageAvailable(arLocale),
-                    engine.isLanguageAvailable(genericArLocale)
-                )
-            } catch (_: Throwable) {
-                TextToSpeech.LANG_MISSING_DATA
-            }
-            isArabicSupported = arAvail >= TextToSpeech.LANG_AVAILABLE
-
-            val allVoices = try {
-                engine.voices?.filterNotNull().orEmpty()
-            } catch (_: Throwable) {
-                emptyList()
-            }
-
-            // Filter & score Arabic + high-quality English voices safely (voice.locale can be null on some OEM engines)
-            val curatedOptions = allVoices
-                .filter { v ->
-                    val lang = v.locale?.language?.lowercase(Locale.ROOT).orEmpty()
-                    lang == "ar" || lang == "en"
-                }
-                .sortedWith(
-                    compareByDescending<Voice> { it.locale?.language.equals("ar", ignoreCase = true) }
-                        .thenByDescending { scoreVoice(it) }
-                )
-                .distinctBy { it.name.orEmpty() }
-                .take(12)
-                .mapNotNull { v ->
-                    val voiceName = v.name ?: return@mapNotNull null
-                    val loc = v.locale
-                    VoiceOption(
-                        name = voiceName,
-                        displayLabel = formatVoiceLabel(v),
-                        languageTag = loc?.toLanguageTag().orEmpty(),
-                        quality = v.quality,
-                        isNetworkRequired = v.isNetworkConnectionRequired,
-                        isArabic = loc?.language.equals("ar", ignoreCase = true)
-                    )
-                }
-
-            val targetIsArabic = preferArabicVoice && isArabicSupported
-            val chosenVoice: Voice? = if (preferredVoiceName != null) {
-                allVoices.find { it.name == preferredVoiceName }
-                    ?: pickBestVoice(allVoices, preferArabic = targetIsArabic)
-            } else {
-                pickBestVoice(allVoices, preferArabic = targetIsArabic)
-            }
-
-            if (chosenVoice != null) {
-                try {
-                    engine.voice = chosenVoice
-                    chosenVoice.locale?.let { engine.language = it }
-                } catch (_: Throwable) {
-                    try {
-                        engine.language = if (targetIsArabic) genericArLocale else Locale.ENGLISH
-                    } catch (_: Throwable) {}
-                }
-            } else {
-                try {
-                    engine.language = if (targetIsArabic) genericArLocale else Locale.ENGLISH
-                } catch (_: Throwable) {}
-            }
-
-            try {
-                engine.setSpeechRate(speechCadence.rate)
-                engine.setPitch(1.0f)
-            } catch (_: Throwable) {}
-
-            val chosenName = chosenVoice?.name.orEmpty()
-            val tier = when {
-                chosenVoice == null -> VoiceQualityTier.SYNTHESIZER_FALLBACK
-                chosenVoice.quality >= Voice.QUALITY_HIGH ||
-                    chosenName.contains("neural", ignoreCase = true) ||
-                    chosenName.contains("network", ignoreCase = true) ||
-                    chosenName.contains("wavenet", ignoreCase = true) -> VoiceQualityTier.HD_NEURAL
-                chosenVoice.quality >= Voice.QUALITY_NORMAL -> VoiceQualityTier.STANDARD
-                else -> VoiceQualityTier.SYNTHESIZER_FALLBACK
-            }
-
-            val activeLabel = chosenVoice?.let { formatVoiceLabel(it) }
-                ?: if (targetIsArabic) "Arabic System Voice" else "English Transliteration"
-
-            _voiceState.value = VoiceEngineState(
-                isReady = isTtsReady,
-                isArabicSupported = isArabicSupported,
-                activeVoiceLabel = activeLabel,
-                qualityTier = tier,
-                selectedVoiceName = preferredVoiceName,
-                availableVoices = curatedOptions
-            )
-        } catch (t: Throwable) {
-            Log.e("AudioHapticManager", "Error refreshing TTS voices", t)
-            _voiceState.value = VoiceEngineState(
-                isReady = isTtsReady,
-                isArabicSupported = isArabicSupported,
-                activeVoiceLabel = "System Voice",
-                qualityTier = VoiceQualityTier.STANDARD
-            )
-        }
-    }
-
-    private fun pickBestVoice(voices: List<Voice>, preferArabic: Boolean): Voice? {
-        val candidates = if (preferArabic) {
-            voices.filter { it.locale?.language.equals("ar", ignoreCase = true) }
-                .ifEmpty { voices.filter { it.locale?.language.equals("en", ignoreCase = true) } }
-        } else {
-            voices.filter { it.locale?.language.equals("en", ignoreCase = true) }
-        }
-        return candidates.maxByOrNull { scoreVoice(it) }
-    }
-
-    private fun scoreVoice(voice: Voice): Int {
-        var score = voice.quality * 10
-        val lowerName = (voice.name ?: "").lowercase(Locale.ROOT)
-        val country = voice.locale?.country.orEmpty()
-        if (!voice.isNetworkConnectionRequired) score += 250
-        if (lowerName.contains("neural") || lowerName.contains("wavenet") || lowerName.contains("studio")) score += 400
-        if (lowerName.contains("hq") || lowerName.contains("enhanced")) score += 200
-        if (country.equals("SA", ignoreCase = true)) score += 120
-        if (country.equals("US", ignoreCase = true)) score += 80
-        val notInstalled = try {
-            voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
-        } catch (_: Throwable) {
-            false
-        }
-        if (notInstalled) score -= 2000
-        return score
-    }
-
-    private fun formatVoiceLabel(voice: Voice): String {
-        val locale = voice.locale
-        val lang = locale?.language?.lowercase(Locale.ROOT).orEmpty()
-        val country = locale?.country.orEmpty()
-        val langName = when (lang) {
-            "ar" -> if (country.isNotBlank()) "Arabic ($country)" else "Arabic"
-            "en" -> if (country.isNotBlank()) "English ($country)" else "English"
-            else -> locale?.displayLanguage?.takeIf { it.isNotBlank() } ?: "Voice"
-        }
-        val qualityTag = when {
-            voice.quality >= Voice.QUALITY_VERY_HIGH -> "Studio HD"
-            voice.quality >= Voice.QUALITY_HIGH -> "High Quality"
-            voice.quality >= Voice.QUALITY_NORMAL -> "Standard"
-            else -> "Basic"
-        }
-        val offlineTag = if (voice.isNetworkConnectionRequired) "Cloud" else "Offline"
-        return "$langName • $qualityTag ($offlineTag)"
-    }
-
-    fun openTtsVoiceInstaller(activityContext: Context) {
-        try {
-            val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            activityContext.startActivity(installIntent)
-        } catch (_: Throwable) {
-            try {
-                val settingsIntent = Intent("com.android.settings.TTS_SETTINGS").apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                activityContext.startActivity(settingsIntent)
-            } catch (e: Throwable) {
-                Log.e("AudioHapticManager", "Unable to open TTS settings", e)
-            }
-        }
     }
 
     private fun initSoundEffects() {
@@ -780,62 +516,6 @@ class AudioHapticManager(private val context: Context) {
         } catch (_: Throwable) {}
     }
 
-    fun speakRecitation(arabicText: String, transliteration: String) {
-        val engine = tts ?: return
-        if (!isTtsReady) return
-
-        try {
-            val shouldSpeakArabic = preferArabicVoice && isArabicSupported && arabicText.isNotBlank()
-            val voices = try { engine.voices?.filterNotNull().orEmpty() } catch (_: Throwable) { emptyList() }
-            val chosen = if (preferredVoiceName != null) {
-                voices.find { it.name == preferredVoiceName }
-            } else {
-                pickBestVoice(voices, preferArabic = shouldSpeakArabic)
-            }
-
-            if (chosen != null) {
-                try {
-                    engine.voice = chosen
-                    chosen.locale?.let { engine.language = it }
-                } catch (_: Throwable) {}
-            } else {
-                try {
-                    engine.language = if (shouldSpeakArabic) Locale.forLanguageTag("ar") else Locale.ENGLISH
-                } catch (_: Throwable) {}
-            }
-            try {
-                engine.setSpeechRate(speechCadence.rate)
-                engine.setPitch(1.0f)
-            } catch (_: Throwable) {}
-
-            val rawText = if (chosen?.locale?.language.equals("ar", ignoreCase = true) || (chosen == null && shouldSpeakArabic)) {
-                arabicText.ifBlank { transliteration }
-            } else {
-                transliteration.ifBlank { arabicText }
-            }
-
-            // Clean formatting symbols that cause robotic pauses in TTS
-            val cleanText = rawText
-                .replace("ﷺ", "")
-                .replace("•", ",")
-                .replace("(", "")
-                .replace(")", "")
-                .trim()
-
-            if (cleanText.isNotEmpty()) {
-                engine.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, "dhikr_recitation")
-            }
-        } catch (t: Throwable) {
-            Log.e("AudioHapticManager", "TTS speak failed", t)
-        }
-    }
-
-    fun stopRecitation() {
-        try {
-            tts?.stop()
-        } catch (_: Throwable) {}
-    }
-
     fun destroy() {
         try {
             audioScope.cancel()
@@ -846,13 +526,6 @@ class AudioHapticManager(private val context: Context) {
             soundPool = null
             loadedSoundIds.clear()
             soundBanks.clear()
-        }
-        try {
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Throwable) {
-        } finally {
-            tts = null
         }
     }
 }
