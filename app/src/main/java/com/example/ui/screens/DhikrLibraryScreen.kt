@@ -274,6 +274,77 @@ fun DhikrLibraryScreen(
                 }
             }
 
+            // 2B. Sleep Adhkar Booklet Card (Sunnah Before Sleep)
+            item {
+                Card(
+                    onClick = { onOpenAthkarReader(AthkarType.SLEEP) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sleep_adhkar_booklet_card"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = palette.surface.copy(alpha = 0.94f)
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        palette.accent.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(text = "🌙", fontSize = 22.sp)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Sleep Adhkar",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = headingColor
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "أَذْكَارُ النَّوْمِ",
+                                        fontFamily = ArabicCalligraphyFontFamily,
+                                        fontSize = 14.sp,
+                                        color = if (isNightMode) palette.textPrimary else palette.accent
+                                    )
+                                }
+                                Text(
+                                    text = "Bedtime protection, Three Quls & Tasbih Fatimah",
+                                    fontSize = 11.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = palette.primaryContainer
+                        ) {
+                            Text(
+                                text = "${AthkarRepository.sleepAthkar.size} Duas",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = headingColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // 3. Chained After-Salah Tasbih Set (33-33-33-1 Set)
             item {
                 val isSalahSetMode by viewModel.isSalahSetMode.collectAsState()

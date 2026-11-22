@@ -140,8 +140,8 @@ private enum class SpiritualDayPhase(
     NIGHT_TRANQUILITY(
         label = "Night Calm",
         emoji = "🌙",
-        athkarType = AthkarType.EVENING,
-        athkarLabel = "Evening Adhkar",
+        athkarType = AthkarType.SLEEP,
+        athkarLabel = "Sleep Adhkar",
         dayOverlayTop = Color(0xFFF6F4EE),
         dayOverlayBottom = Color(0xFFE6E0D3),
         nightTint = Color(0xFF041418)
@@ -191,6 +191,7 @@ fun TasbihMainScreen(
 
     val dailyGoalTarget by viewModel.dailyGoalTarget.collectAsState()
     val isFocusMode by viewModel.isFocusMode.collectAsState()
+    val noorRippleEnabled by viewModel.noorRippleEnabled.collectAsState()
     val beadPullSequence by viewModel.beadPullSequence.collectAsState()
     val milestoneBanner by viewModel.milestoneBanner.collectAsState()
 
@@ -940,6 +941,7 @@ fun TasbihMainScreen(
                     tension = beadTension,
                     singleBeadLock = singleBeadLock,
                     isNightMode = isNightMode,
+                    noorRippleEnabled = noorRippleEnabled,
                     cordColor = palette.cordColor,
                     themeAccent = palette.accent,
                     themeAccentLight = palette.accentLight,

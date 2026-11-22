@@ -205,6 +205,9 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     private val _isFocusMode = MutableStateFlow(preferences.isFocusMode)
     val isFocusMode: StateFlow<Boolean> = _isFocusMode.asStateFlow()
 
+    private val _noorRippleEnabled = MutableStateFlow(preferences.noorRippleEnabled)
+    val noorRippleEnabled: StateFlow<Boolean> = _noorRippleEnabled.asStateFlow()
+
     private val _beadPullSequence = MutableStateFlow(0)
     val beadPullSequence: StateFlow<Int> = _beadPullSequence.asStateFlow()
 
@@ -236,7 +239,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         listOf(
             ReminderSetting(1, "Morning Adhkar", "Start your morning with SubhanAllah & Alhamdulillah", 6, 30, true),
             ReminderSetting(2, "Evening Adhkar", "Protect your evening with Astaghfirullah & Ayatul Kursi", 18, 0, true),
-            ReminderSetting(3, "Night Meditative Dhikr", "Peaceful nighttime remembrance before sleep", 21, 30, false)
+            ReminderSetting(3, "Sleep Adhkar", "Recite Ayat al-Kursi, Three Quls & bedtime tasbih before sleep", 21, 30, false)
         )
     )
     val reminders: StateFlow<List<ReminderSetting>> = _reminders.asStateFlow()
@@ -686,6 +689,11 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     fun setFocusMode(enabled: Boolean) {
         _isFocusMode.value = enabled
         preferences.isFocusMode = enabled
+    }
+
+    fun setNoorRippleEnabled(enabled: Boolean) {
+        _noorRippleEnabled.value = enabled
+        preferences.noorRippleEnabled = enabled
     }
 
     fun createCustomPlaylist(

@@ -182,9 +182,45 @@ abstract class TasbihDatabase : RoomDatabase() {
                             )
                         )
                     )
-                )
+                ),
+                bedtimePlaylist
             )
             dao.insertAll(builtIns)
+        }
+
+        val bedtimePlaylist: DhikrPlaylist by lazy {
+            DhikrPlaylist(
+                id = 4L,
+                name = "Bedtime Tasbih Fatimah",
+                subtitle = "Prophetic Sleep 100 Praises • Sunnah",
+                isBuiltIn = true,
+                orderIndex = 4,
+                stepsJson = DhikrPlaylistSerializer.stepsToJson(
+                    listOf(
+                        DhikrPlaylistStep(
+                            dhikrId = 1L,
+                            arabicText = "سُبْحَانَ اللَّهِ",
+                            transliteration = "SubhanAllah",
+                            englishTranslation = "Glory be to Allah",
+                            targetCount = 33
+                        ),
+                        DhikrPlaylistStep(
+                            dhikrId = 2L,
+                            arabicText = "الْحَمْدُ لِلَّهِ",
+                            transliteration = "Alhamdulillah",
+                            englishTranslation = "All praise is due to Allah",
+                            targetCount = 33
+                        ),
+                        DhikrPlaylistStep(
+                            dhikrId = 3L,
+                            arabicText = "اللَّهُ أَكْبَرُ",
+                            transliteration = "Allahu Akbar",
+                            englishTranslation = "Allah is the Greatest",
+                            targetCount = 34
+                        )
+                    )
+                )
+            )
         }
 
         suspend fun populateInitialAdhkar(dao: DhikrDao) {

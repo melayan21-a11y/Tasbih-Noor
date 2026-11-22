@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.AthkarRepository
+import com.example.data.model.AthkarType
 import com.example.util.AudioHapticManager
 import com.example.util.SoundEffectType
 import org.junit.Assert.assertEquals
@@ -77,7 +79,10 @@ class AppLaunchRobolectricTest {
     fun mainActivity_launchesAndNavigatesAllTabsWithoutCrashing() {
         composeTestRule.waitForIdle()
 
-        // Interact with main Tasbih bead screen, Daily Goal Dialog, Focus Mode, and Guided Set
+        // Interact with main Tasbih bead screen (rapid pulls for overlapping Noor Ripples), Daily Goal Dialog, Focus Mode, and Guided Set
+        composeTestRule.onNodeWithTag("draggable_prayer_beads").performClick()
+        composeTestRule.onNodeWithTag("draggable_prayer_beads").performClick()
+        composeTestRule.onNodeWithTag("center_counter_button").performClick()
         composeTestRule.onNodeWithTag("center_counter_button").performClick()
         composeTestRule.waitForIdle()
 
@@ -99,8 +104,22 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("night_mode_toggle").performClick()
         composeTestRule.waitForIdle()
 
-        // Navigate to Adhkar Library, create a custom playlist, and launch a guided playlist
+        // Navigate to Adhkar Library, open Sleep Adhkar Reader, create a custom playlist, and launch a guided playlist
         composeTestRule.onNodeWithTag("nav_tab_library").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify Sleep Athkar data & UI flow
+        val sleepList = AthkarRepository.forType(AthkarType.SLEEP)
+        assertEquals(15, sleepList.size)
+        assertTrue(sleepList.all { it.arabicText.isNotBlank() && it.targetCount > 0 && it.reference.isNotBlank() })
+
+        composeTestRule.onNodeWithTag("sleep_adhkar_booklet_card").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("athkar_tab_sleep").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("athkar_tap_counter").performClick()
+        composeTestRule.onNodeWithTag("athkar_tab_morning").performClick()
+        composeTestRule.onNodeWithTag("athkar_tab_sleep").performClick()
+        composeTestRule.onNodeWithTag("athkar_reader_back_button").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("playlists_section"))
@@ -135,8 +154,28 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("bead_material_black_onyx").performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_material_carnelian_aqiq"))
+        composeTestRule.onNodeWithTag("bead_material_carnelian_aqiq").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_material_turquoise_firoza"))
+        composeTestRule.onNodeWithTag("bead_material_turquoise_firoza").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_material_madinah_rose"))
+        composeTestRule.onNodeWithTag("bead_material_madinah_rose").performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_design_rub_al_hizb"))
         composeTestRule.onNodeWithTag("bead_design_rub_al_hizb").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_design_damascene_filigree"))
+        composeTestRule.onNodeWithTag("bead_design_damascene_filigree").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_design_kufi_geometric"))
+        composeTestRule.onNodeWithTag("bead_design_kufi_geometric").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("sound_chip_pearl_tap"))
@@ -147,6 +186,12 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("milestone_chime_switch").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("milestone_chime_switch").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("noor_ripple_switch"))
+        composeTestRule.onNodeWithTag("noor_ripple_switch").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("noor_ripple_switch").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("voice_lang_english"))

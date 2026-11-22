@@ -135,6 +135,13 @@ class TasbihRepository(
         }
         if (dhikrPlaylistDao.countPlaylists() == 0) {
             com.example.data.TasbihDatabase.populateInitialPlaylists(dhikrPlaylistDao)
+        } else {
+            val existingPlaylists = dhikrPlaylistDao.getAllPlaylistsList()
+            val hasBedtime = existingPlaylists.any { it.isBuiltIn && it.name == "Bedtime Tasbih Fatimah" }
+            if (!hasBedtime) {
+                val safeId = if (existingPlaylists.none { it.id == 4L }) 4L else 0L
+                dhikrPlaylistDao.insertPlaylist(com.example.data.TasbihDatabase.bedtimePlaylist.copy(id = safeId))
+            }
         }
     }
 

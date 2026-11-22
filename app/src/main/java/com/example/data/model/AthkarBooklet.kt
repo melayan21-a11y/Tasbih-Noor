@@ -10,9 +10,10 @@ data class AthkarItem(
     val reference: String
 )
 
-enum class AthkarType(val titleArabic: String, val titleEnglish: String) {
-    MORNING("أَذْكَارُ الصَّبَاحِ", "Morning Adhkar"),
-    EVENING("أَذْكَارُ الْمَسَاءِ", "Evening Adhkar")
+enum class AthkarType(val titleArabic: String, val titleEnglish: String, val shortLabel: String) {
+    MORNING("أَذْكَارُ الصَّبَاحِ", "Morning Adhkar", "Morning"),
+    EVENING("أَذْكَارُ الْمَسَاءِ", "Evening Adhkar", "Evening"),
+    SLEEP("أَذْكَارُ النَّوْمِ", "Sleep Adhkar", "Sleep")
 }
 
 object AthkarRepository {
@@ -537,4 +538,177 @@ object AthkarRepository {
             reference = "Al-Mu'jam al-Kabir li't-Tabarani • Sahih at-Targhib wa't-Tarhib (656)"
         )
     )
+
+    val sleepAthkar: List<AthkarItem> = listOf(
+        // 1. Ayat al-Kursi
+        AthkarItem(
+            id = 301,
+            arabicText = "اللَّهُ لَا إِلٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
+            transliteration = "Allahu la ilaha illa Huwal-Hayyul-Qayyum, la ta'khudhuhu sinatuw-wa la nawm, lahu ma fis-samawati wa ma fil-ard, man dhal-ladhee yashfa'u 'indahu illa bi'idhnih, ya'lamu ma bayna aydeehim wa ma khalfahum, wa la yuheetoona bishay'im-min 'ilmihee illa bima sha'a, wasi'a Kursiyyuhus-samawati wal-arda, wa la ya'ooduhu hifzuhuma, wa Huwal-'Aliyyul-'Azeem.",
+            englishTranslation = "Allah! There is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep. To Him belongs whatever is in the heavens and whatever is on the earth. Who is it that can intercede with Him except by His permission? He knows what is before them and what will be after them, and they encompass not a thing of His knowledge except for what He wills. His Kursi extends over the heavens and the earth, and their preservation tires Him not. And He is the Most High, the Most Great.",
+            targetCount = 1,
+            virtue = "Whoever recites Ayat al-Kursi upon retiring to bed, a guardian appointed by Allah will protect him throughout the night and no devil will come near him until morning.",
+            reference = "Surah Al-Baqarah (2:255) • Sahih al-Bukhari (2311, 5010)"
+        ),
+
+        // 2. Surah Al-Ikhlas (3x - Blow into cupped palms and wipe over body)
+        AthkarItem(
+            id = 302,
+            arabicText = "بِسْمِ اللَّهِ الرَّحْمٰنِ الرَّحِيمِ\nقُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ",
+            transliteration = "Bismillahir-Rahmanir-Raheem.\nQul Huwallahu Ahad, Allahus-Samad, Lam yalid wa lam yoolad, Wa lam yakul-lahu kufuwan ahad.",
+            englishTranslation = "In the Name of Allah, the Entirely Merciful, the Especially Merciful.\nSay: He is Allah, One, Allah, the Eternal Refuge. He neither begets nor is born, nor is there to Him any equivalent.",
+            targetCount = 3,
+            virtue = "Sunnah at bedtime: cup both palms, gently blow into them while reciting Al-Ikhlas, Al-Falaq, and An-Nas, and wipe over the head, face, and body three times.",
+            reference = "Surah Al-Ikhlas (112) • Sahih al-Bukhari (5017)"
+        ),
+
+        // 3. Surah Al-Falaq (3x)
+        AthkarItem(
+            id = 303,
+            arabicText = "بِسْمِ اللَّهِ الرَّحْمٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ",
+            transliteration = "Bismillahir-Rahmanir-Raheem.\nQul a'oodhu bi Rabbil-falaq, Min sharri ma khalaq, Wa min sharri ghasiqin idha waqab, Wa min sharrin-naffathati fil-'uqad, Wa min sharri hasidin idha hasad.",
+            englishTranslation = "In the Name of Allah, the Entirely Merciful, the Especially Merciful.\nSay: I seek refuge in the Lord of daybreak, from the evil of that which He created, and from the evil of darkness when it settles, and from the evil of the blowers in knots, and from the evil of an envier when he envies.",
+            targetCount = 3,
+            virtue = "Protection from the harm of night darkness, nightmares, and unseen malice while asleep.",
+            reference = "Surah Al-Falaq (113) • Sahih al-Bukhari (5017)"
+        ),
+
+        // 4. Surah An-Nas (3x)
+        AthkarItem(
+            id = 304,
+            arabicText = "بِسْمِ اللَّهِ الرَّحْمٰنِ الرَّحِيمِ\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَٰهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ",
+            transliteration = "Bismillahir-Rahmanir-Raheem.\nQul a'oodhu bi Rabbin-nas, Malikin-nas, Ilahin-nas, Min sharril-waswasil-khannas, Alladhee yuwaswisu fee sudoorin-nas, Minal-jinnati wan-nas.",
+            englishTranslation = "In the Name of Allah, the Entirely Merciful, the Especially Merciful.\nSay: I seek refuge in the Lord of mankind, the Sovereign of mankind, the God of mankind, from the evil of the retreating whisperer who whispers into the breasts of mankind, from among the jinn and mankind.",
+            targetCount = 3,
+            virtue = "Completes the three protective Quls wiped over the body before resting.",
+            reference = "Surah An-Nas (114) • Sahih al-Bukhari (5017)"
+        ),
+
+        // 5. Last Two Verses of Surah Al-Baqarah (2:285-286)
+        AthkarItem(
+            id = 305,
+            arabicText = "آمَنَ الرَّسُولُ بِمَا أُنزِلَ إِلَيْهِ مِن رَّبِّهِ وَالْمُؤْمِنُونَ ۚ كُلٌّ آمَنَ بِاللَّهِ وَمَلَائِكَتِهِ وَكُتُبِهِ وَرُسُلِهِ لَا نُفَرِّقُ بَيْنَ أَحَدٍ مِّن رُّسُلِهِ ۚ وَقَالُوا سَمِعْنَا وَأَطَعْنَا ۖ غُفْرَانَكَ رَبَّنَا وَإِلَيْكَ الْمَصِيرُ ۝ لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا ۚ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْ ۗ رَبَّنَا لَا تُؤَاخِذْنَا إِن نَّسِينَا أَوْ أَخْطَأْنَا ۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَا إِصْرًا كَمَا حَمَلْتَهُ عَلَى الَّذِينَ مِن قَبْلِنَا ۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِهِ ۖ وَاعْفُ عَنَّا وَاغْفِرْ لَنَا وَارْحَمْنَا ۚ أَنتَ مَوْلَانَا فَانصُرْنَا عَلَى الْقَوْمِ الْكَافِرِينَ",
+            transliteration = "Amanar-rasoolu bima unzila ilayhi mir-Rabbihi wal-mu'minoon. Kullun amana billahi wa mala'ikatihi wa kutubihi wa rusulih, la nufarriqu bayna ahadim-mir-rusulih, wa qaloo sami'na wa ata'na ghufranaka Rabbana wa ilaykal-maseer. La yukallifullahu nafsan illa wus'aha...",
+            englishTranslation = "The Messenger has believed in what was revealed to him from his Lord, and [so have] the believers. All have believed in Allah, His angels, His books, and His messengers... Allah does not charge a soul except [with that within] its capacity. Our Lord, impose not upon us a burden greater than we have strength to bear. Pardon us, forgive us, and have mercy upon us.",
+            targetCount = 1,
+            virtue = "The Prophet ﷺ said: 'Whoever recites the last two verses of Surah Al-Baqarah at night, those two verses will be sufficient for him.'",
+            reference = "Surah Al-Baqarah (2:285-286) • Sahih al-Bukhari (5009) • Sahih Muslim (807)"
+        ),
+
+        // 6. Bismika Rabbi Wada'tu Janbi
+        AthkarItem(
+            id = 306,
+            arabicText = "بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي ، وَبِكَ أَرْفَعُهُ ، فَإِنْ أَمْسَكْتَ نَفْسِي فَارْحَمْهَا ، وَإِنْ أَرْسَلْتَهَا فَاحْفَظْهَا بِمَا تَحْفَظُ بِهِ عِبَادَكَ الصَّالِحِينَ",
+            transliteration = "Bismika Rabbi wada'tu janbee, wa bika arfa'uh, fa in amsakta nafsee farhamha, wa in arsaltaha fahfazha bima tahfazu bihi 'ibadakas-saliheen.",
+            englishTranslation = "In Your name my Lord, I lie down on my side, and in Your name I rise. If You should take my soul then have mercy upon it, and if You should return my soul then protect it as You protect Your righteous servants.",
+            targetCount = 1,
+            virtue = "Sunnah upon lying down on one's right side after dusting the bed.",
+            reference = "Sahih al-Bukhari (6320) • Sahih Muslim (2714)"
+        ),
+
+        // 7. Allahumma Khalaqta Nafsi
+        AthkarItem(
+            id = 307,
+            arabicText = "اللَّهُمَّ خَلَقْتَ نَفْسِي وَأَنْتَ تَوَفَّاهَا ، لَكَ مَمَاتُهَا وَمَحْيَاهَا ، إِنْ أَحْيَيْتَهَا فَاحْفَظْهَا ، وَإِنْ أَمَتَّهَا فَاغْفِرْ لَهَا ، اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَافِيَةَ",
+            transliteration = "Allahumma khalaqta nafsee wa Anta tawaffaha, laka mamatuha wa mahyaha, in ahyaytaha fahfazha, wa in amattaha faghfir laha. Allahumma innee as'alukal-'afiyah.",
+            englishTranslation = "O Allah, You created my soul and You take its life; unto You belongs its death and its life. If You keep it alive then protect it, and if You cause it to die then forgive it. O Allah, I ask You for well-being and pardon.",
+            targetCount = 1,
+            virtue = "Entrusting one's life and death to the Creator while asking for 'afiyah (well-being).",
+            reference = "Sahih Muslim (2712)"
+        ),
+
+        // 8. Allahumma Qini 'Adhabaka (3x with right hand under cheek)
+        AthkarItem(
+            id = 308,
+            arabicText = "اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ",
+            transliteration = "Allahumma qinee 'adhabaka yawma tab'athu 'ibadak.",
+            englishTranslation = "O Allah, protect me from Your punishment on the Day You resurrect Your servants.",
+            targetCount = 3,
+            virtue = "The Prophet ﷺ would place his right hand beneath his right cheek upon lying down and say this supplication three times.",
+            reference = "Sunan Abi Dawud (5045) • Jami` at-Tirmidhi (3398)"
+        ),
+
+        // 9. Bismika Allahumma Amootu wa Ahya
+        AthkarItem(
+            id = 309,
+            arabicText = "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا",
+            transliteration = "BismikAllahumma amootu wa ahya.",
+            englishTranslation = "In Your name, O Allah, I die and I live.",
+            targetCount = 1,
+            virtue = "When the Prophet ﷺ went to his bed at night, he would recite these concise words recalling sleep as a minor death.",
+            reference = "Sahih al-Bukhari (6312, 6324)"
+        ),
+
+        // 10. Bedtime Tasbih Fatimah: SubhanAllah (33x)
+        AthkarItem(
+            id = 310,
+            arabicText = "سُبْحَانَ اللَّهِ",
+            transliteration = "SubhanAllah.",
+            englishTranslation = "Glory be to Allah.",
+            targetCount = 33,
+            virtue = "When Fatimah (RA) asked for a servant due to exhaustion, the Prophet ﷺ taught her and Ali (RA) this bedtime remembrance: 33 SubhanAllah, 33 Alhamdulillah, and 34 Allahu Akbar—better for you than a servant.",
+            reference = "Sahih al-Bukhari (3705, 6318) • Sahih Muslim (2727)"
+        ),
+
+        // 11. Bedtime Tasbih Fatimah: Alhamdulillah (33x)
+        AthkarItem(
+            id = 311,
+            arabicText = "الْحَمْدُ لِلَّهِ",
+            transliteration = "Alhamdulillah.",
+            englishTranslation = "All praise is due to Allah.",
+            targetCount = 33,
+            virtue = "Second part of the Prophetic bedtime Tasbih granting inner strength and blessing for the next day.",
+            reference = "Sahih al-Bukhari (3705, 6318) • Sahih Muslim (2727)"
+        ),
+
+        // 12. Bedtime Tasbih Fatimah: Allahu Akbar (34x)
+        AthkarItem(
+            id = 312,
+            arabicText = "اللَّهُ أَكْبَرُ",
+            transliteration = "Allahu Akbar.",
+            englishTranslation = "Allah is the Greatest.",
+            targetCount = 34,
+            virtue = "Completes the 100 praises at bedtime that replenish the believer's heart and strength.",
+            reference = "Sahih al-Bukhari (3705, 6318) • Sahih Muslim (2727)"
+        ),
+
+        // 13. Alhamdulillahil-Ladhi At'amana wa Saqana
+        AthkarItem(
+            id = 313,
+            arabicText = "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا ، وَكَفَانَا وَآوَانَا ، فَكَمْ مِمَّنْ لَا كَافِيَ لَهُ وَلَا مُؤْوِيَ",
+            transliteration = "Alhamdulillahil-ladhee at'amana wa saqana, wa kafana wa awana, fakam mimman la kafiya lahu wa la mu'wi.",
+            englishTranslation = "All praise is for Allah who fed us and gave us drink, sufficed us and sheltered us; for how many are there who have none to suffice them or shelter them!",
+            targetCount = 1,
+            virtue = "Sunnah gratitude when lying down in bed, remembering Allah's blessings of nourishment, safety, and shelter.",
+            reference = "Sahih Muslim (2715)"
+        ),
+
+        // 14. Allahumma Rabbas-Samawatis-Sab'i (Protection & Relief from Debt/Poverty)
+        AthkarItem(
+            id = 315,
+            arabicText = "اللَّهُمَّ رَبَّ السَّمَوَاتِ السَّبْعِ وَرَبَّ الأَرْضِ، وَرَبَّ الْعَرْشِ الْعَظِيمِ، رَبَّنَا وَرَبَّ كُلِّ شَيْءٍ، فَالِقَ الْحَبِّ وَالنَّوَى، وَمُنْزِلَ التَّوْرَاةِ وَالْإِنْجِيلِ، وَالْفُرْقَانِ، أَعُوذُ بِكَ مِنْ شَرِّ كُلِّ شَيْءٍ أَنْتَ آخِذٌ بِنَاصِيَتِهِ. اللَّهُمَّ أَنْتَ الأَوَّلُ فَلَيْسَ قَبْلَكَ شَيْءٌ، وَأَنْتَ الآخِرُ فَلَيسَ بَعْدَكَ شَيْءٌ، وَأَنْتَ الظَّاهِرُ فَلَيْسَ فَوْقَكَ شَيْءٌ، وَأَنْتَ الْبَاطِنُ فَلَيْسَ دُونَكَ شَيْءٌ، اقْضِ عَنَّا الدَّيْنَ وَأَغْنِنَا مِنَ الْفَقْرِ",
+            transliteration = "Allahumma Rabbas-samawatis-sab'i wa Rabbal-ardi wa Rabbal-'Arshil-'Azeem, Rabbana wa Rabba kulli shay', faliqal-habbi wan-nawa, wa munzilat-Tawrati wal-Injeeli wal-Furqan, a'oodhu bika min sharri kulli shay'in Anta akhidhun binasiyatih. Allahumma Antal-Awwalu falaysa qablaka shay', wa Antal-Akhiru falaysa ba'daka shay', wa Antaz-Zahiru falaysa fawqaka shay', wa Antal-Batinu falaysa doonaka shay', iqdi 'annad-dayna wa aghnina minal-faqr.",
+            englishTranslation = "O Allah, Lord of the seven heavens and Lord of the earth, and Lord of the Mighty Throne, our Lord and Lord of all things, Splitter of the grain and the date-stone, Revealer of the Torah, the Gospel, and the Criterion (Quran), I seek refuge in You from the evil of everything whose forelock is in Your grasp. O Allah, You are the First, so there is nothing before You; and You are the Last, so there is nothing after You; and You are the Most High, so there is nothing above You; and You are the Nearest, so there is nothing closer than You. Settle our debt for us and enrich us against poverty.",
+            targetCount = 1,
+            virtue = "Authentic Prophetic bedtime supplication taught to Fatimah (RA) seeking divine refuge from all harm and relief from debt and poverty when lying down to sleep.",
+            reference = "Sahih Muslim (2713) • Jami` at-Tirmidhi (3400)"
+        ),
+
+        // 15. Allahumma Aslamtu Nafsi Ilayka (Final words before sleep)
+        AthkarItem(
+            id = 314,
+            arabicText = "اللَّهُمَّ أَسْلَمْتُ نَفْسِي إِلَيْكَ ، وَفَوَّضْتُ أَمْرِي إِلَيْكَ ، وَوَجَّهْتُ وَجْهِي إِلَيْكَ ، وَأَلْجَأْتُ ظَهْرِي إِلَيْكَ ، رَغْبَةً وَرَهْبَةً إِلَيْكَ ، لَا مَلْجَأَ وَلَا مَنْجَا مِنْكَ إِلَّا إِلَيْكَ ، آمَنْتُ بِكِتَابِكَ الَّذِي أَنْزَلْتَ ، وَبِنَبِيِّكَ الَّذِي أَرْسَلْتَ",
+            transliteration = "Allahumma aslamtu nafsee ilayk, wa fawwadtu amree ilayk, wa wajjahtu wajhee ilayk, wa alja'tu zahree ilayk, raghbatan wa rahbatan ilayk, la malja'a wa la manja minka illa ilayk, amantu bi Kitabikalladhee anzalta wa bi Nabiyyikalladhee arsalt.",
+            englishTranslation = "O Allah, I surrender my soul to You, entrust my affair to You, turn my face to You, and rely completely upon You, in hope and awe of You. There is no refuge nor escape from You except in You. I believe in Your Book which You revealed and in Your Prophet whom You sent.",
+            targetCount = 1,
+            virtue = "The Prophet ﷺ said to al-Bara' ibn 'Azib: 'Make these the last words you speak before sleeping. If you pass away during that night, you will die upon pure Fitrah (natural faith).'",
+            reference = "Sahih al-Bukhari (247, 6311) • Sahih Muslim (2710)"
+        )
+    )
+
+    fun forType(type: AthkarType): List<AthkarItem> = when (type) {
+        AthkarType.MORNING -> morningAthkar
+        AthkarType.EVENING -> eveningAthkar
+        AthkarType.SLEEP -> sleepAthkar
+    }
 }

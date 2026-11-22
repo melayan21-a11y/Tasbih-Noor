@@ -111,6 +111,7 @@ fun SettingsScreen(
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
     val keepScreenAwake by viewModel.keepScreenAwake.collectAsState()
     val milestoneChimeEnabled by viewModel.milestoneChimeEnabled.collectAsState()
+    val noorRippleEnabled by viewModel.noorRippleEnabled.collectAsState()
     val reminders by viewModel.reminders.collectAsState()
     val voiceState by viewModel.voiceState.collectAsState()
     val speechCadence by viewModel.speechCadence.collectAsState()
@@ -316,15 +317,6 @@ fun SettingsScreen(
                         ) {
                             BeadMaterial.entries.forEach { mat ->
                                 val isSelected = beadMaterial == mat
-                                val shortLabel = when (mat) {
-                                    BeadMaterial.OLIVE_WOOD -> "Olive Wood"
-                                    BeadMaterial.TIGER_EYE -> "Tiger's Eye"
-                                    BeadMaterial.ROYAL_JADE -> "Royal Jade"
-                                    BeadMaterial.PEARL -> "Pearl"
-                                    BeadMaterial.LAPIS_LAZULI -> "Lapis"
-                                    BeadMaterial.BLACK_ONYX -> "Black Onyx"
-                                    BeadMaterial.AMBER_HONEY -> "Honey Amber"
-                                }
                                 Column(
                                     modifier = Modifier
                                         .width(96.dp)
@@ -348,11 +340,11 @@ fun SettingsScreen(
                                         material = mat,
                                         design = beadDesign,
                                         isNightMode = isNightMode,
-                                        modifier = Modifier.size(38.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = shortLabel,
+                                        text = mat.shortLabel,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected && isNightMode) palette.accentLight else palette.textPrimary,
@@ -384,7 +376,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Carve timeless Islamic motifs and gold inlays onto every bead in your strand.",
+                            text = "Carve timeless Islamic motifs with metal inlay harmonized to your chosen bead stone.",
                             fontSize = 12.sp,
                             color = palette.textSecondary
                         )
@@ -420,7 +412,7 @@ fun SettingsScreen(
                                         material = beadMaterial,
                                         design = design,
                                         isNightMode = isNightMode,
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(44.dp)
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -839,6 +831,40 @@ fun SettingsScreen(
                                     checkedTrackColor = palette.accent
                                 ),
                                 modifier = Modifier.testTag("milestone_chime_switch")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Noor Ripple Glow",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cardHeadingColor
+                                )
+                                Text(
+                                    text = "Expand a subtle, calming radial wave of light on each bead interaction.",
+                                    fontSize = 11.sp,
+                                    color = palette.textSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = noorRippleEnabled,
+                                onCheckedChange = { viewModel.setNoorRippleEnabled(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = palette.onPrimaryColor,
+                                    checkedTrackColor = palette.accent
+                                ),
+                                modifier = Modifier.testTag("noor_ripple_switch")
                             )
                         }
                     }

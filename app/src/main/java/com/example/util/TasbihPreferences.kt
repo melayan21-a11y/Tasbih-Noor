@@ -223,6 +223,10 @@ class TasbihPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_FOCUS_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_FOCUS_MODE, value).apply()
 
+    var noorRippleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOOR_RIPPLE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_NOOR_RIPPLE_ENABLED, value).apply()
+
     companion object {
         private const val PREFS_NAME = "tasbih_user_preferences"
         private const val KEY_SOUND_TYPE = "pref_sound_type"
@@ -254,6 +258,7 @@ class TasbihPreferences(context: Context) {
         private const val KEY_DAILY_GOAL_TARGET = "pref_daily_goal_target"
         private const val KEY_MILESTONE_CHIME_ENABLED = "pref_milestone_chime_enabled"
         private const val KEY_FOCUS_MODE = "pref_focus_mode"
+        private const val KEY_NOOR_RIPPLE_ENABLED = "pref_noor_ripple_enabled"
     }
 }
 

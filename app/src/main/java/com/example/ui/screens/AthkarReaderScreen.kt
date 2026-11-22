@@ -3,11 +3,15 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,15 +55,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -87,7 +97,7 @@ fun AthkarReaderScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedType by remember { mutableStateOf(initialType) }
-    val items = if (selectedType == AthkarType.MORNING) AthkarRepository.morningAthkar else AthkarRepository.eveningAthkar
+    val items = AthkarRepository.forType(selectedType)
 
     var currentIndex by remember(selectedType) { mutableIntStateOf(0) }
     var currentItemCount by remember(currentIndex, selectedType) { mutableIntStateOf(0) }
@@ -100,6 +110,11 @@ fun AthkarReaderScreen(
     val headingColor = if (isNightMode) palette.accentLight else palette.textPrimary
     val soundType by viewModel.soundType.collectAsState()
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
+    val milestoneChimeEnabled by viewModel.milestoneChimeEnabled.collectAsState()
+    val noorRippleEnabled by viewModel.noorRippleEnabled.collectAsState()
+
+    val tapRipples = remember { mutableStateListOf<Animatable<Float, *>>() }
+    val rippleScope = rememberCoroutineScope()
 
     BackHandler {
         if (isCompletedSession) {
@@ -150,49 +165,36 @@ fun AthkarReaderScreen(
                     )
                 }
 
-                // Morning / Evening Selector Pill
+                // Morning / Evening / Sleep Selector Pill
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = palette.surface.copy(alpha = 0.92f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
                 ) {
                     Row(modifier = Modifier.padding(3.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selectedType == AthkarType.MORNING) palette.accent else Color.Transparent,
-                            modifier = Modifier.clickable {
-                                selectedType = AthkarType.MORNING
-                                currentIndex = 0
-                                currentItemCount = 0
-                                isCompletedSession = false
+                        AthkarType.entries.forEach { type ->
+                            val isSelected = selectedType == type
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) palette.accent else Color.Transparent,
+                                modifier = Modifier
+                                    .clickable {
+                                        selectedType = type
+                                        currentIndex = 0
+                                        currentItemCount = 0
+                                        isCompletedSession = false
+                                    }
+                                    .testTag("athkar_tab_${type.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = type.shortLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    color = if (isSelected) palette.onPrimaryColor else palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
                             }
-                        ) {
-                            Text(
-                                text = "Morning",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedType == AthkarType.MORNING) palette.onPrimaryColor else palette.textSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selectedType == AthkarType.EVENING) palette.accent else Color.Transparent,
-                            modifier = Modifier.clickable {
-                                selectedType = AthkarType.EVENING
-                                currentIndex = 0
-                                currentItemCount = 0
-                                isCompletedSession = false
-                            }
-                        ) {
-                            Text(
-                                text = "Evening",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedType == AthkarType.EVENING) palette.onPrimaryColor else palette.textSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
                         }
                     }
                 }
@@ -312,7 +314,11 @@ fun AthkarReaderScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
-                                text = "May Allah place you under His divine protection, illuminate your heart with tranquility, and accept every word of your remembrance.",
+                                text = if (selectedType == AthkarType.SLEEP) {
+                                    "May Allah grant you peaceful rest, angelic protection through the night, and awaken you in faith and strength."
+                                } else {
+                                    "May Allah place you under His divine protection, illuminate your heart with tranquility, and accept every word of your remembrance."
+                                },
                                 fontSize = 13.sp,
                                 color = palette.textSecondary,
                                 textAlign = TextAlign.Center,
@@ -351,6 +357,9 @@ fun AthkarReaderScreen(
                                             currentItemCount = 0
                                         } else {
                                             isCompletedSession = true
+                                            if (milestoneChimeEnabled) {
+                                                viewModel.audioHapticManager.playMilestoneChime()
+                                            }
                                         }
                                     } else if (swipeAccumulator > 40f) {
                                         if (currentIndex > 0) {
@@ -494,6 +503,23 @@ fun AthkarReaderScreen(
 
                                         val newC = currentItemCount + 1
                                         currentItemCount = newC
+                                        if (noorRippleEnabled) {
+                                            while (tapRipples.size >= 3) {
+                                                tapRipples.removeAt(0)
+                                            }
+                                            val wave = Animatable(0f)
+                                            tapRipples.add(wave)
+                                            rippleScope.launch {
+                                                wave.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = tween(
+                                                        durationMillis = 760,
+                                                        easing = CubicBezierEasing(0.16f, 0.76f, 0.24f, 1.0f)
+                                                    )
+                                                )
+                                                tapRipples.remove(wave)
+                                            }
+                                        }
                                         viewModel.onBeadPulled()
 
                                         if (newC >= target) {
@@ -503,40 +529,71 @@ fun AthkarReaderScreen(
                                 }
                                 .testTag("athkar_tap_counter")
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp, horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = if (isItemDone) "Complete ✨" else "Tap to Recite",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isItemDone) palette.accent else palette.textPrimary
-                                    )
-                                    Text(
-                                        text = if (isItemDone) "Target reached for this supplication" else "Prescribed: $target time${if (target > 1) "s" else ""}",
-                                        fontSize = 11.sp,
-                                        color = palette.textSecondary
-                                    )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (tapRipples.isNotEmpty()) {
+                                    Canvas(modifier = Modifier.matchParentSize()) {
+                                        val origin = Offset(size.width * 0.84f, size.height * 0.5f)
+                                        val maxR = size.width * 0.92f
+                                        tapRipples.forEach { anim ->
+                                            val p = anim.value
+                                            val fade = (1f - p) * (1f - p)
+                                            val r = 24f + maxR * p
+                                            drawCircle(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        palette.accentLight.copy(alpha = 0.24f * fade),
+                                                        Color.Transparent
+                                                    ),
+                                                    center = origin,
+                                                    radius = r
+                                                ),
+                                                radius = r,
+                                                center = origin
+                                            )
+                                            drawCircle(
+                                                color = palette.accent.copy(alpha = 0.34f * fade),
+                                                radius = r * 0.88f,
+                                                center = origin,
+                                                style = Stroke(width = 2.0f * (1f - 0.5f * p))
+                                            )
+                                        }
+                                    }
                                 }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp, horizontal = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = if (isItemDone) "Complete ✨" else "Tap to Recite",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isItemDone) palette.accent else palette.textPrimary
+                                        )
+                                        Text(
+                                            text = if (isItemDone) "Target reached for this supplication" else "Prescribed: $target time${if (target > 1) "s" else ""}",
+                                            fontSize = 11.sp,
+                                            color = palette.textSecondary
+                                        )
+                                    }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "$currentItemCount",
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = headingColor
-                                    )
-                                    Text(
-                                        text = " / $target",
-                                        fontSize = 14.sp,
-                                        color = palette.textSecondary,
-                                        modifier = Modifier.padding(start = 2.dp)
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "$currentItemCount",
+                                            fontSize = 28.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = headingColor
+                                        )
+                                        Text(
+                                            text = " / $target",
+                                            fontSize = 14.sp,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(start = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -597,6 +654,9 @@ fun AthkarReaderScreen(
                                 currentItemCount = 0
                             } else {
                                 isCompletedSession = true
+                                if (milestoneChimeEnabled) {
+                                    viewModel.audioHapticManager.playMilestoneChime()
+                                }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
