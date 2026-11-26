@@ -14,6 +14,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.AthkarRepository
 import com.example.data.model.AthkarType
+import com.example.ui.screens.heatmapTierColor
+import com.example.ui.screens.heatmapTierForCount
+import com.example.ui.theme.AppThemeStyle
 import com.example.util.AudioHapticManager
 import com.example.util.SoundEffectType
 import org.junit.Assert.assertEquals
@@ -145,6 +148,9 @@ class AppLaunchRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("daily_goal_card"))
         composeTestRule.onNodeWithTag("daily_goal_card").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("heatmap_legend_row"))
+        composeTestRule.onNodeWithTag("monthly_consistency_heatmap").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("heatmap_legend_row").assertIsDisplayed()
 
         // Open Settings and interact with Bead Materials, Islamic Bead Craft, Sound, Chimes, and Themes
         composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
@@ -229,5 +235,27 @@ class AppLaunchRobolectricTest {
 
         composeTestRule.onNodeWithTag("nav_tab_tasbih").performClick()
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun monthlyHeatmap_producesFiveDistinctTiersAndColorsAcrossAllThemes() {
+        assertEquals(0, heatmapTierForCount(0, 100))
+        assertEquals(1, heatmapTierForCount(10, 100))
+        assertEquals(2, heatmapTierForCount(30, 100))
+        assertEquals(3, heatmapTierForCount(70, 100))
+        assertEquals(4, heatmapTierForCount(100, 100))
+        assertEquals(4, heatmapTierForCount(250, 100))
+
+        // Verify small targets still preserve 5 distinct tiers
+        assertEquals(0, heatmapTierForCount(0, 1))
+        assertEquals(1, heatmapTierForCount(1, 1))
+        assertEquals(2, heatmapTierForCount(2, 1))
+        assertEquals(3, heatmapTierForCount(3, 1))
+        assertEquals(4, heatmapTierForCount(4, 1))
+
+        AppThemeStyle.entries.forEach { style ->
+            val colors = (0..4).map { tier -> heatmapTierColor(tier, style) }
+            assertEquals("Theme $style should have 5 distinct heatmap colors", 5, colors.distinct().size)
+        }
     }
 }

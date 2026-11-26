@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.ui.text.font.FontWeight
@@ -445,6 +446,7 @@ fun AnalyticsScreen(
                                         val dayStat = monthDays[dayIndex]
                                         HeatmapDayCell(
                                             stat = dayStat,
+                                            goalTarget = dailyGoalTarget,
                                             palette = palette,
                                             isSelected = selectedDayStat?.dateString == dayStat.dateString,
                                             onClick = { selectedDayStat = dayStat },
@@ -487,23 +489,30 @@ fun AnalyticsScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("heatmap_legend_row"),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Less", fontSize = 10.sp, color = palette.textSecondary)
                             Spacer(modifier = Modifier.width(6.dp))
-                            listOf(
-                                palette.surfaceVariant,
-                                palette.accent.copy(alpha = 0.35f),
-                                palette.accent.copy(alpha = 0.65f),
-                                palette.accent
-                            ).forEach { color ->
+                            (0..4).forEach { tier ->
+                                val swatchColor = heatmapTierColor(tier = tier, palette = palette)
                                 Box(
                                     modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(color)
+                                        .size(13.dp)
+                                        .clip(RoundedCornerShape(3.5.dp))
+                                        .background(swatchColor)
+                                        .then(
+                                            if (tier == 0) {
+                                                Modifier.border(
+                                                    width = 0.75.dp,
+                                                    color = palette.cardBorder.copy(alpha = 0.55f),
+                                                    shape = RoundedCornerShape(3.5.dp)
+                                                )
+                                            } else Modifier
+                                        )
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                             }
@@ -861,28 +870,83 @@ private data class Milestone(
     val badgeTag: String = ""
 )
 
+internal fun heatmapTierForCount(count: Int, goalTarget: Int): Int {
+    if (count <= 0) return 0
+    val t4 = goalTarget.coerceAtLeast(4)
+    val t3 = (t4 * 0.55f).toInt().coerceIn(3, t4 - 1)
+    val t2 = (t4 * 0.22f).toInt().coerceIn(2, t3 - 1)
+    return when {
+        count >= t4 -> 4
+        count >= t3 -> 3
+        count >= t2 -> 2
+        else -> 1
+    }
+}
+
+internal fun heatmapTierColor(tier: Int, palette: AppThemeStyle): Color {
+    return when (palette) {
+        AppThemeStyle.MIDNIGHT_EMERALD -> when (tier) {
+            0 -> Color(0xFF102A22)
+            1 -> Color(0xFF1B5E4B)
+            2 -> Color(0xFF2D936C)
+            3 -> Color(0xFFC89B3C)
+            else -> Color(0xFFF4CE5C)
+        }
+        AppThemeStyle.KAABA_KISWAH -> when (tier) {
+            0 -> Color(0xFF1A1815)
+            1 -> Color(0xFF47371B)
+            2 -> Color(0xFF836426)
+            3 -> Color(0xFFC59633)
+            else -> Color(0xFFF6D265)
+        }
+        AppThemeStyle.ANDALUSIAN_NIGHT -> when (tier) {
+            0 -> Color(0xFF131F3F)
+            1 -> Color(0xFF254586)
+            2 -> Color(0xFF3E76B8)
+            3 -> Color(0xFFC89B4D)
+            else -> Color(0xFFF6D06B)
+        }
+        AppThemeStyle.OTTOMAN_IZNIK -> when (tier) {
+            0 -> Color(0xFF0F2F39)
+            1 -> Color(0xFF1A6270)
+            2 -> Color(0xFF329998)
+            3 -> Color(0xFFD18B46)
+            else -> Color(0xFFFFBB6E)
+        }
+        AppThemeStyle.RADIANT_IVORY -> when (tier) {
+            0 -> Color(0xFFEDE5D5)
+            1 -> Color(0xFFC3E4CD)
+            2 -> Color(0xFF72BF95)
+            3 -> Color(0xFF28845F)
+            else -> Color(0xFF0E543D)
+        }
+        AppThemeStyle.MADINAH_MARBLE -> when (tier) {
+            0 -> Color(0xFFECDFCF)
+            1 -> Color(0xFFE0C2A6)
+            2 -> Color(0xFFC7946C)
+            3 -> Color(0xFFA0633E)
+            else -> Color(0xFF6E3B20)
+        }
+    }
+}
+
 @Composable
 private fun HeatmapDayCell(
     stat: MonthDayStat,
+    goalTarget: Int,
     palette: AppThemeStyle,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cellColor = when {
-        stat.isFuture -> Color.Transparent
-        stat.count >= 200 -> palette.accent
-        stat.count >= 70 -> palette.accent.copy(alpha = 0.65f)
-        stat.count >= 1 -> palette.accent.copy(alpha = 0.34f)
-        else -> palette.surfaceVariant.copy(alpha = 0.65f)
-    }
+    val tier = if (stat.isFuture) -1 else heatmapTierForCount(stat.count, goalTarget)
+    val cellColor = if (stat.isFuture) Color.Transparent else heatmapTierColor(tier, palette)
 
     val textColor = when {
-        stat.count >= 200 -> palette.onPrimaryColor
-        stat.count >= 70 -> palette.onPrimaryColor
-        stat.count >= 1 -> palette.textPrimary
-        stat.isFuture -> palette.textSecondary.copy(alpha = 0.3f)
-        else -> palette.textSecondary.copy(alpha = 0.72f)
+        stat.isFuture -> palette.textSecondary.copy(alpha = 0.28f)
+        tier == 0 -> palette.textSecondary.copy(alpha = 0.78f)
+        cellColor.luminance() > 0.42f -> Color(0xFF0D1E17)
+        else -> Color(0xFFFDFBF6)
     }
 
     Box(
@@ -892,13 +956,24 @@ private fun HeatmapDayCell(
             .clip(RoundedCornerShape(8.dp))
             .background(cellColor)
             .then(
-                if (isSelected || stat.isToday) {
-                    Modifier.border(
-                        width = 1.5.dp,
-                        color = if (stat.isToday) palette.accentLight else palette.textPrimary,
+                when {
+                    isSelected -> Modifier.border(
+                        width = 1.8.dp,
+                        color = palette.textPrimary,
                         shape = RoundedCornerShape(8.dp)
                     )
-                } else Modifier
+                    stat.isToday -> Modifier.border(
+                        width = 1.8.dp,
+                        color = palette.accentLight,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    tier == 0 -> Modifier.border(
+                        width = 0.6.dp,
+                        color = palette.cardBorder.copy(alpha = 0.42f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    else -> Modifier
+                }
             )
             .clickable(enabled = !stat.isFuture, onClick = onClick),
         contentAlignment = Alignment.Center
