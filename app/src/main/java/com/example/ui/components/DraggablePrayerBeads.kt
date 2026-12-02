@@ -35,8 +35,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -47,6 +48,7 @@ import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -214,7 +216,6 @@ private data class InlayFinish(
 
 private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
     BeadMaterial.OLIVE_WOOD -> InlayFinish(
-        // Warm 22k gold & cream-bronze sits naturally in olive wood
         highlight = Color(0xFFFFF4D6),
         mid = Color(0xFFE0B866),
         shadow = Color(0xFF8C6324),
@@ -222,7 +223,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.55f
     )
     BeadMaterial.TIGER_EYE -> InlayFinish(
-        // Pale champagne ivory contrasts crisply against warm amber-brown chatoyancy
         highlight = Color(0xFFFFFAEB),
         mid = Color(0xFFF0D493),
         shadow = Color(0xFFA67833),
@@ -230,7 +230,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.58f
     )
     BeadMaterial.ROYAL_JADE -> InlayFinish(
-        // Classic imperial champagne gold over deep nephrite jade
         highlight = Color(0xFFFFF2C4),
         mid = Color(0xFFE0B85A),
         shadow = Color(0xFF8C661A),
@@ -238,7 +237,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.56f
     )
     BeadMaterial.PEARL -> InlayFinish(
-        // Oxidized gunmetal-rhodium & silver edge gives razor-sharp elegance on white pearl
         highlight = Color(0xFF6B778A),
         mid = Color(0xFF3E4959),
         shadow = Color(0xFF1E2530),
@@ -246,7 +244,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.72f
     )
     BeadMaterial.LAPIS_LAZULI -> InlayFinish(
-        // Warm 22k gold matching lapis pyrite flecks
         highlight = Color(0xFFFFF0B0),
         mid = Color(0xFFE3B74E),
         shadow = Color(0xFF8D6412),
@@ -254,7 +251,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.60f
     )
     BeadMaterial.BLACK_ONYX -> InlayFinish(
-        // Pale watchmaker champagne-gold gleaming cleanly against jet onyx
         highlight = Color(0xFFFFF6D6),
         mid = Color(0xFFDDC06E),
         shadow = Color(0xFF826624),
@@ -262,7 +258,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.65f
     )
     BeadMaterial.AMBER_HONEY -> InlayFinish(
-        // Frosted warm ivory-gold floating softly in cognac amber
         highlight = Color(0xFFFFFDF2),
         mid = Color(0xFFF7E2A6),
         shadow = Color(0xFFBA8438),
@@ -270,7 +265,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.58f
     )
     BeadMaterial.CARNELIAN_AQIQ -> InlayFinish(
-        // Warm rose-champagne pearl gold tailored to deep crimson agate
         highlight = Color(0xFFFFF2E6),
         mid = Color(0xFFEDBC92),
         shadow = Color(0xFF9E5F39),
@@ -278,7 +272,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.58f
     )
     BeadMaterial.TURQUOISE_FIROZA -> InlayFinish(
-        // Persian brushed sterling silver framed cleanly against deep teal
         highlight = Color(0xFFFFFFFF),
         mid = Color(0xFFD2EEF5),
         shadow = Color(0xFF6D9BA6),
@@ -286,7 +279,6 @@ private fun BeadMaterial.inlayFinish(): InlayFinish = when (this) {
         recessAlpha = 0.62f
     )
     BeadMaterial.MADINAH_ROSE -> InlayFinish(
-        // Deep rose-garnet inlay with blush pearl catchlight harmonizes with rose quartz
         highlight = Color(0xFFAD3B5E),
         mid = Color(0xFF7D1C3B),
         shadow = Color(0xFF47081E),
@@ -323,6 +315,17 @@ private class NoorRippleWave(
 ) {
     val progress = Animatable(0f)
 }
+
+private data class ProjectedBead3D(
+    val beadIndex: Int,
+    val theta: Float,
+    val screenX: Float,
+    val screenY: Float,
+    val zDepth: Float,
+    val perspectiveScale: Float,
+    val isMarker: Boolean,
+    val isHighlighted: Boolean
+)
 
 @Composable
 fun DraggablePrayerBeads(
@@ -385,7 +388,7 @@ fun DraggablePrayerBeads(
             wave.progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = if (isLap) 1150 else 820,
+                    durationMillis = if (isLap) 1200 else 860,
                     easing = CubicBezierEasing(0.18f, 0.72f, 0.25f, 1.0f)
                 )
             )
@@ -400,7 +403,7 @@ fun DraggablePrayerBeads(
             spawnNoorRipple(beadPullSeq, isLapMilestone)
 
             coroutineScope.launch {
-                beadPopAnim.snapTo(1.07f)
+                beadPopAnim.snapTo(1.09f)
                 beadPopAnim.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
@@ -419,7 +422,7 @@ fun DraggablePrayerBeads(
                         )
                     )
                 }
-                triggerTasselSwing(9f)
+                triggerTasselSwing(10f)
             }
         }
     }
@@ -458,8 +461,9 @@ fun DraggablePrayerBeads(
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        val deltaX = -dragAmount.x + (dragAmount.y * 0.20f)
-                        val dragTilt = (tasselAngleAnim.value * 0.72f + (deltaX * 0.28f)).coerceIn(-22f, 22f)
+                        // Support both horizontal orbital slide and natural downward pull
+                        val deltaPrimary = -dragAmount.x + (dragAmount.y * 0.55f)
+                        val dragTilt = (tasselAngleAnim.value * 0.72f + (deltaPrimary * 0.25f)).coerceIn(-22f, 22f)
                         coroutineScope.launch {
                             tasselAngleAnim.snapTo(dragTilt)
                         }
@@ -467,14 +471,14 @@ fun DraggablePrayerBeads(
                         if (singleBeadLock && hasPassedBeadInCurrentGesture) {
                             val resistanceDamping = 0.12f
                             coroutineScope.launch {
-                                beadOffsetAnim.snapTo(beadOffsetAnim.value + (deltaX * resistanceDamping / threshold))
+                                beadOffsetAnim.snapTo(beadOffsetAnim.value + (deltaPrimary * resistanceDamping / threshold))
                             }
                             return@detectDragGestures
                         }
 
-                        accumulatedDrag += deltaX
+                        accumulatedDrag += deltaPrimary
                         coroutineScope.launch {
-                            beadOffsetAnim.snapTo(beadOffsetAnim.value + (deltaX / threshold))
+                            beadOffsetAnim.snapTo(beadOffsetAnim.value + (deltaPrimary / threshold))
                         }
 
                         if (abs(accumulatedDrag) >= threshold) {
@@ -534,42 +538,82 @@ fun DraggablePrayerBeads(
             val width = size.width
             val height = size.height
 
-            // Balanced misbaha bead proportions (~6.5–7 graceful beads across a phone screen)
-            val beadRadius = minOf(width * 0.088f, height * 0.21f)
-                .coerceIn(21.dp.toPx(), 28.dp.toPx())
-            val beadSpacing = beadRadius * 2.28f
-            val centerY = (height * 0.38f).coerceAtLeast(beadRadius * 1.45f)
+            // 3D Stage geometry: physically spaced beads along a gentle 3D perspective ring
+            val heroRadius = minOf(width * 0.086f, height * 0.22f)
+                .coerceIn(22.dp.toPx(), 29.dp.toPx())
             val centerX = width * 0.50f
-            val stringSag = beadRadius * 0.26f
-            val centerCordY = centerY + stringSag * 0.85f
+            val focalCenterY = (height * 0.42f).coerceAtLeast(heroRadius * 1.48f)
 
-            // 1. Braided silk rosary string with natural catenary sag
-            val cordShadowW = (beadRadius * 0.14f).coerceAtLeast(6f)
-            val cordBodyW = (beadRadius * 0.10f).coerceAtLeast(4.5f)
-            val cordWeaveW = (beadRadius * 0.048f).coerceAtLeast(2.2f)
-            val dashStep = (beadRadius * 0.15f).coerceAtLeast(6f)
-            val stringPath = Path().apply {
-                moveTo(0f, centerY - stringSag * 0.35f)
-                cubicTo(
-                    width * 0.25f, centerY + stringSag,
-                    width * 0.75f, centerY + stringSag,
-                    width, centerY - stringSag * 0.35f
-                )
+            val angularStep = 0.16f
+            val baseStepPx = heroRadius * 2.38f
+            val worldRingRadius = baseStepPx / angularStep
+            val camDist = worldRingRadius * 1.15f
+            val maxArcTheta = 0.85f
+            val orbitRadiusX = width * 0.49f
+            val floorPlaneY = focalCenterY + heroRadius * 1.50f
+
+            fun projectAngle(theta: Float): Triple<Float, Float, Float> {
+                val sinT = sin(theta.toDouble()).toFloat()
+                val cosT = cos(theta.toDouble()).toFloat()
+                val worldX = worldRingRadius * sinT
+                val worldZ = worldRingRadius * (1f - cosT)
+                val perspective = (camDist / (camDist + worldZ * 1.35f)).coerceIn(0.56f, 1.0f)
+                val screenX = centerX + worldX * (0.48f + 0.52f * perspective)
+                val screenY = focalCenterY - (worldZ * 0.48f) * perspective
+                return Triple(screenX, screenY, perspective)
             }
 
+            // 1. Futuristic Spatial Orbital Pedestal & Reflective Floor Stage
+            drawSpatialOrbitalStage(
+                centerX = centerX,
+                focalCenterY = focalCenterY,
+                floorPlaneY = floorPlaneY,
+                heroRadius = heroRadius,
+                orbitRadiusX = orbitRadiusX,
+                currentCount = currentCount,
+                targetCount = targetCount,
+                isNightMode = isNightMode,
+                themeAccent = themeAccent,
+                themeAccentLight = themeAccentLight,
+                activeRipples = activeRipples,
+                width = width
+            )
+
+            // 2. Curved 3D Braided Silk / Luminous Fiber Cord
+            val cordPath = Path()
+            val cordSamples = 48
+            for (s in 0..cordSamples) {
+                val frac = s / cordSamples.toFloat()
+                val t = -maxArcTheta + frac * (2f * maxArcTheta)
+                val (px, py, _) = projectAngle(t)
+                if (s == 0) cordPath.moveTo(px, py) else cordPath.lineTo(px, py)
+            }
+            val cordShadowW = (heroRadius * 0.13f).coerceAtLeast(5.5f)
+            val cordBodyW = (heroRadius * 0.092f).coerceAtLeast(4.0f)
+            val cordWeaveW = (heroRadius * 0.044f).coerceAtLeast(2.0f)
+            val dashStep = (heroRadius * 0.14f).coerceAtLeast(6f)
+
             drawPath(
-                path = stringPath,
-                color = Color.Black.copy(alpha = if (isNightMode) 0.65f else 0.22f),
+                path = cordPath,
+                color = Color.Black.copy(alpha = if (isNightMode) 0.55f else 0.18f),
                 style = Stroke(width = cordShadowW, cap = StrokeCap.Round)
             )
             drawPath(
-                path = stringPath,
-                color = cordColor,
+                path = cordPath,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        cordColor.copy(alpha = 0.35f),
+                        cordColor,
+                        themeAccentLight.copy(alpha = 0.9f),
+                        cordColor,
+                        cordColor.copy(alpha = 0.35f)
+                    )
+                ),
                 style = Stroke(width = cordBodyW, cap = StrokeCap.Round)
             )
             drawPath(
-                path = stringPath,
-                color = themeAccentLight.copy(alpha = 0.85f),
+                path = cordPath,
+                color = themeAccentLight.copy(alpha = 0.72f),
                 style = Stroke(
                     width = cordWeaveW,
                     cap = StrokeCap.Round,
@@ -577,23 +621,24 @@ fun DraggablePrayerBeads(
                 )
             )
 
-            // 2. Backdrop soft Noor Aura Halo behind center clasp & beads
+            // 3. Soft Volumetric Aura behind focal bead & active ripples
             drawNoorBackdropGlow(
                 activeRipples = activeRipples,
                 width = width,
                 centerX = centerX,
-                centerCordY = centerCordY,
-                beadRadius = beadRadius,
+                centerCordY = focalCenterY,
+                floorPlaneY = floorPlaneY,
+                beadRadius = heroRadius,
                 isNightMode = isNightMode,
                 themeAccent = themeAccent,
                 themeAccentLight = themeAccentLight
             )
 
-            // 3. Center Counter Divider & Swinging Karkousha Tassel below the clasp
+            // 4. Swinging 3D Karkousha Tassel & Spatial Reticle
             drawCenterMarkerAndTassel(
                 centerX = centerX,
-                centerY = centerCordY,
-                beadRadius = beadRadius,
+                centerY = focalCenterY,
+                beadRadius = heroRadius,
                 canvasHeight = height,
                 tasselAngleDeg = tasselAngleAnim.value,
                 material = material,
@@ -602,50 +647,209 @@ fun DraggablePrayerBeads(
                 markerLightTheme = themeAccentLight
             )
 
-            // 4. Render Balanced 3D Artisan Beads sliding across the cord
+            // 5. Project & Z-sort 3D Beads along the Orbital Arc (Painter's Algorithm back-to-front)
             val currentOffsetFraction = beadOffsetAnim.value
             val baseBeadIndex = currentOffsetFraction.toInt()
-            val fractionalShift = (currentOffsetFraction - baseBeadIndex) * beadSpacing
-            val beadsHalfCount = (width / beadSpacing).toInt() + 2
+            val halfSpanCount = 6
 
-            for (i in -beadsHalfCount..beadsHalfCount) {
-                val beadIndex = baseBeadIndex + i
-                val beadX = centerX + (i * beadSpacing) - fractionalShift
+            val projectedBeads = buildList {
+                for (i in -halfSpanCount..halfSpanCount) {
+                    val beadIndex = baseBeadIndex + i
+                    val deltaUnit = beadIndex - currentOffsetFraction
+                    val theta = deltaUnit * angularStep
+                    if (abs(theta) > maxArcTheta) continue
 
-                if (beadX < -beadRadius * 2 || beadX > width + beadRadius * 2) continue
+                    val (sx, sy, perspective) = projectAngle(theta)
+                    if (sx < -heroRadius * 1.5f || sx > width + heroRadius * 1.5f) continue
+                    val zDepth = ((perspective - 0.56f) / 0.44f).coerceIn(0f, 1f)
+                    val isMarker = (abs(beadIndex) % 11 == 0) && (beadIndex != 0)
+                    val isHighlighted = abs(deltaUnit) < 0.45f
 
-                val normalizedX = (beadX - centerX) / (width * 0.5f)
-                val curveY = centerY + stringSag * (1f - (normalizedX * normalizedX * 0.6f).coerceIn(0f, 1f))
+                    add(
+                        ProjectedBead3D(
+                            beadIndex = beadIndex,
+                            theta = theta,
+                            screenX = sx,
+                            screenY = sy,
+                            zDepth = zDepth,
+                            perspectiveScale = perspective,
+                            isMarker = isMarker,
+                            isHighlighted = isHighlighted
+                        )
+                    )
+                }
+            }.sortedBy { it.zDepth }
 
-                val isMarker = (abs(beadIndex) % 11 == 0) && (beadIndex != 0)
-                val distanceFromCenter = abs(beadX - centerX)
-                val isHighlighted = distanceFromCenter < (beadSpacing * 0.45f)
-                val baseSize = if (isMarker) beadRadius * 1.07f else beadRadius
-                val poppedSize = if (isHighlighted) baseSize * beadPopAnim.value else baseSize
-
-                drawArtisanBead(
-                    center = Offset(beadX, curveY),
-                    radius = poppedSize,
-                    material = material,
-                    design = design,
-                    isMarker = isMarker,
-                    isHighlighted = isHighlighted,
-                    isNightMode = isNightMode,
-                    highlightAccent = themeAccent,
-                    highlightAccentLight = themeAccentLight
+            // Cast grounded floor shadows beneath each bead on the tilted spatial pedestal
+            projectedBeads.forEach { item ->
+                val scaledRadius = heroRadius * item.perspectiveScale * (if (item.isMarker) 1.06f else 1f)
+                val groundY = item.screenY + scaledRadius * 1.42f
+                val shadowW = scaledRadius * 1.55f
+                val shadowH = scaledRadius * 0.42f
+                val shadowAlpha = (if (isNightMode) 0.48f else 0.20f) * (0.45f + 0.55f * item.zDepth)
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
+                        center = Offset(item.screenX, groundY),
+                        radius = shadowW * 0.72f
+                    ),
+                    topLeft = Offset(item.screenX - shadowW * 0.5f, groundY - shadowH * 0.5f),
+                    size = Size(shadowW, shadowH)
                 )
             }
 
-            // 5. Luminous Foreground Noor Ripple Crests
+            // Render depth-sorted 3D spheres with perspective foreshortened craft
+            projectedBeads.forEach { item ->
+                val markerBoost = if (item.isMarker) 1.07f else 1.0f
+                val popBoost = if (item.isHighlighted) beadPopAnim.value else 1.0f
+                val effectiveRadius = heroRadius * item.perspectiveScale * markerBoost * popBoost
+
+                drawArtisanBead(
+                    center = Offset(item.screenX, item.screenY),
+                    radius = effectiveRadius,
+                    material = material,
+                    design = design,
+                    isMarker = item.isMarker,
+                    isHighlighted = item.isHighlighted,
+                    isNightMode = isNightMode,
+                    highlightAccent = themeAccent,
+                    highlightAccentLight = themeAccentLight,
+                    viewAngleRad = item.theta * 0.72f,
+                    depthFactor = item.zDepth
+                )
+            }
+
+            // 6. Luminous 3D Foreground Noor Ripple Shockwaves
             drawNoorForegroundCrests(
                 activeRipples = activeRipples,
                 width = width,
                 centerX = centerX,
-                centerCordY = centerCordY,
-                beadRadius = beadRadius,
+                centerCordY = focalCenterY,
+                floorPlaneY = floorPlaneY,
+                beadRadius = heroRadius,
                 isNightMode = isNightMode,
                 themeAccent = themeAccent,
                 themeAccentLight = themeAccentLight
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSpatialOrbitalStage(
+    centerX: Float,
+    focalCenterY: Float,
+    floorPlaneY: Float,
+    heroRadius: Float,
+    orbitRadiusX: Float,
+    currentCount: Int,
+    targetCount: Int,
+    isNightMode: Boolean,
+    themeAccent: Color,
+    themeAccentLight: Color,
+    activeRipples: List<NoorRippleWave>,
+    width: Float
+) {
+    // 1. Atmospheric 3D orbital stage glow pad on the floor plane
+    val stageRx = orbitRadiusX * 0.92f
+    val stageRy = (heroRadius * 1.48f).coerceAtLeast(36f)
+    val stageTopLeft = Offset(centerX - stageRx, floorPlaneY - stageRy * 0.68f)
+    val stageSize = Size(stageRx * 2f, stageRy * 1.36f)
+
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                themeAccent.copy(alpha = if (isNightMode) 0.16f else 0.10f),
+                themeAccentLight.copy(alpha = if (isNightMode) 0.06f else 0.04f),
+                Color.Transparent
+            ),
+            center = Offset(centerX, floorPlaneY),
+            radius = stageRx
+        ),
+        topLeft = stageTopLeft,
+        size = stageSize
+    )
+
+    // Thin perspective orbital ring track around the stage
+    drawOval(
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                themeAccent.copy(alpha = if (isNightMode) 0.34f else 0.22f),
+                themeAccentLight.copy(alpha = if (isNightMode) 0.56f else 0.32f),
+                themeAccent.copy(alpha = if (isNightMode) 0.34f else 0.22f),
+                Color.Transparent
+            )
+        ),
+        topLeft = stageTopLeft,
+        size = stageSize,
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+
+    // 2. Futuristic Circular Telemetry Chamber around the Active Hero Bead
+    val reticleRadius = heroRadius * 1.24f
+    val ringColor = if (isNightMode) themeAccentLight else themeAccent
+
+    // Subtle outer orbital calibration ring with micro ticks
+    drawCircle(
+        color = ringColor.copy(alpha = if (isNightMode) 0.20f else 0.14f),
+        radius = reticleRadius,
+        center = Offset(centerX, focalCenterY),
+        style = Stroke(width = 1.2.dp.toPx())
+    )
+
+    val tickCount = 24
+    for (t in 0 until tickCount) {
+        val ang = (t * (360f / tickCount)) * (PI / 180.0)
+        val isMajorTick = t % 6 == 0
+        val innerR = reticleRadius * (if (isMajorTick) 0.94f else 0.97f)
+        val outerR = reticleRadius * (if (isMajorTick) 1.07f else 1.03f)
+        drawLine(
+            color = ringColor.copy(alpha = if (isMajorTick) 0.55f else 0.22f),
+            start = Offset(
+                centerX + (cos(ang) * innerR).toFloat(),
+                focalCenterY + (sin(ang) * innerR).toFloat()
+            ),
+            end = Offset(
+                centerX + (cos(ang) * outerR).toFloat(),
+                focalCenterY + (sin(ang) * outerR).toFloat()
+            ),
+            strokeWidth = if (isMajorTick) 1.8f else 1.0f,
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Live radial lap progress arc right around the 3D focal bead chamber
+    if (targetCount > 0) {
+        val progress = (currentCount.toFloat() / targetCount.toFloat()).coerceIn(0f, 1f)
+        if (progress > 0f) {
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(themeAccent, themeAccentLight, themeAccent),
+                    center = Offset(centerX, focalCenterY)
+                ),
+                startAngle = -90f,
+                sweepAngle = 360f * progress,
+                useCenter = false,
+                topLeft = Offset(centerX - reticleRadius, focalCenterY - reticleRadius),
+                size = Size(reticleRadius * 2f, reticleRadius * 2f),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    }
+
+    // Extra subtle stage floor light flare on active ripple
+    activeRipples.forEach { wave ->
+        val p = wave.progress.value
+        if (p in 0.001f..0.996f) {
+            val fade = (1f - p) * (1f - p)
+            val pulseRx = heroRadius * (1.2f + p * 3.8f)
+            val pulseRy = pulseRx * 0.30f
+            val originX = centerX + (width * wave.originXFraction - centerX) * 0.2f
+            drawOval(
+                color = themeAccentLight.copy(alpha = (0.36f * fade).coerceIn(0f, 1f)),
+                topLeft = Offset(originX - pulseRx, floorPlaneY - pulseRy * 0.5f),
+                size = Size(pulseRx * 2f, pulseRy),
+                style = Stroke(width = (2.8f * (1f - 0.5f * p)).coerceAtLeast(1f))
             )
         }
     }
@@ -656,6 +860,7 @@ private fun DrawScope.drawNoorBackdropGlow(
     width: Float,
     centerX: Float,
     centerCordY: Float,
+    floorPlaneY: Float,
     beadRadius: Float,
     isNightMode: Boolean,
     themeAccent: Color,
@@ -667,18 +872,18 @@ private fun DrawScope.drawNoorBackdropGlow(
             val fade = (1f - p) * (1f - p * 0.35f)
             val tapX = width * wave.originXFraction
             val rippleCenter = Offset(
-                x = centerX + (tapX - centerX) * 0.25f,
+                x = centerX + (tapX - centerX) * 0.22f,
                 y = centerCordY
             )
-            val maxR = beadRadius * (if (wave.isLapMilestone) 4.4f else 3.5f)
+            val maxR = beadRadius * (if (wave.isLapMilestone) 4.6f else 3.6f)
             val haloR = beadRadius * 0.95f + (maxR - beadRadius * 0.95f) * p
-            val nightBoost = if (isNightMode) 1.25f else 1.05f
+            val nightBoost = if (isNightMode) 1.32f else 1.05f
 
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        themeAccentLight.copy(alpha = (0.36f * fade * nightBoost).coerceIn(0f, 1f)),
-                        themeAccent.copy(alpha = (0.18f * fade * nightBoost).coerceIn(0f, 1f)),
+                        themeAccentLight.copy(alpha = (0.40f * fade * nightBoost).coerceIn(0f, 1f)),
+                        themeAccent.copy(alpha = (0.20f * fade * nightBoost).coerceIn(0f, 1f)),
                         Color.Transparent
                     ),
                     center = rippleCenter,
@@ -688,27 +893,21 @@ private fun DrawScope.drawNoorBackdropGlow(
                 center = rippleCenter
             )
 
-            val bandHalfH = (beadRadius * 0.30f).coerceAtLeast(10f)
-            val shimmerSpan = width * (0.20f + p * 0.36f)
-            clipRect(
-                left = 0f,
-                top = centerCordY - bandHalfH,
-                right = width,
-                bottom = centerCordY + bandHalfH
-            ) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            themeAccentLight.copy(alpha = (0.32f * fade * nightBoost).coerceIn(0f, 1f)),
-                            Color.Transparent
-                        ),
-                        center = rippleCenter,
-                        radius = shimmerSpan
+            // Volumetric floor reflection flare
+            val floorGlowRx = haloR * 1.25f
+            val floorGlowRy = haloR * 0.38f
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        themeAccentLight.copy(alpha = (0.28f * fade * nightBoost).coerceIn(0f, 1f)),
+                        Color.Transparent
                     ),
-                    radius = shimmerSpan,
-                    center = rippleCenter
-                )
-            }
+                    center = Offset(rippleCenter.x, floorPlaneY),
+                    radius = floorGlowRx
+                ),
+                topLeft = Offset(rippleCenter.x - floorGlowRx, floorPlaneY - floorGlowRy),
+                size = Size(floorGlowRx * 2f, floorGlowRy * 2f)
+            )
         }
     }
 }
@@ -718,6 +917,7 @@ private fun DrawScope.drawNoorForegroundCrests(
     width: Float,
     centerX: Float,
     centerCordY: Float,
+    floorPlaneY: Float,
     beadRadius: Float,
     isNightMode: Boolean,
     themeAccent: Color,
@@ -729,38 +929,40 @@ private fun DrawScope.drawNoorForegroundCrests(
             val fade = (1f - p) * (1f - p * 0.28f)
             val tapX = width * wave.originXFraction
             val rippleCenter = Offset(
-                x = centerX + (tapX - centerX) * 0.25f,
+                x = centerX + (tapX - centerX) * 0.22f,
                 y = centerCordY
             )
-            val maxR = beadRadius * (if (wave.isLapMilestone) 4.25f else 3.45f)
+            val maxR = beadRadius * (if (wave.isLapMilestone) 4.4f else 3.55f)
             val startR = beadRadius * 1.02f
             val ringRadius = startR + (maxR - startR) * p
-            val nightBoost = if (isNightMode) 1.18f else 1.0f
+            val nightBoost = if (isNightMode) 1.22f else 1.0f
 
+            // Spherical 3D shockwave ring around focal bead
             drawCircle(
                 color = themeAccent.copy(alpha = (0.24f * fade * nightBoost).coerceIn(0f, 1f)),
                 radius = ringRadius,
                 center = rippleCenter,
-                style = Stroke(width = (beadRadius * 0.11f).coerceAtLeast(5.5f) * (1f - 0.45f * p))
+                style = Stroke(width = (beadRadius * 0.10f).coerceAtLeast(4.5f) * (1f - 0.45f * p))
             )
 
             drawCircle(
-                color = themeAccentLight.copy(alpha = (0.72f * fade * nightBoost).coerceIn(0f, 1f)),
+                color = themeAccentLight.copy(alpha = (0.76f * fade * nightBoost).coerceIn(0f, 1f)),
                 radius = ringRadius,
                 center = rippleCenter,
-                style = Stroke(width = (beadRadius * 0.042f).coerceAtLeast(2.2f) * (1f - 0.45f * p))
+                style = Stroke(width = (beadRadius * 0.04f).coerceAtLeast(2.0f) * (1f - 0.45f * p))
             )
 
-            if (p > 0.16f) {
-                val p2 = ((p - 0.16f) / 0.84f).coerceIn(0f, 1f)
+            // Secondary 3D horizontal orbital ripple crest
+            if (p > 0.14f) {
+                val p2 = ((p - 0.14f) / 0.86f).coerceIn(0f, 1f)
                 val fade2 = (1f - p2) * (1f - p2 * 0.3f)
-                val echoMaxR = maxR * 0.78f
-                val echoR = beadRadius * 0.98f + (echoMaxR - beadRadius * 0.98f) * p2
-                drawCircle(
-                    color = themeAccentLight.copy(alpha = (0.44f * fade2 * nightBoost).coerceIn(0f, 1f)),
-                    radius = echoR,
-                    center = rippleCenter,
-                    style = Stroke(width = (beadRadius * 0.032f).coerceAtLeast(1.6f) * (1f - 0.35f * p2))
+                val echoRx = beadRadius * (1.15f + p2 * 2.95f)
+                val echoRy = echoRx * 0.34f
+                drawOval(
+                    color = themeAccentLight.copy(alpha = (0.50f * fade2 * nightBoost).coerceIn(0f, 1f)),
+                    topLeft = Offset(rippleCenter.x - echoRx, floorPlaneY - echoRy * 0.5f),
+                    size = Size(echoRx * 2f, echoRy),
+                    style = Stroke(width = (beadRadius * 0.032f).coerceAtLeast(1.5f) * (1f - 0.35f * p2))
                 )
             }
         }
@@ -776,37 +978,36 @@ private fun DrawScope.drawArtisanBead(
     isHighlighted: Boolean,
     isNightMode: Boolean,
     highlightAccent: Color = GoldPrimary,
-    highlightAccentLight: Color = GoldLight
+    highlightAccentLight: Color = GoldLight,
+    viewAngleRad: Float = 0f,
+    depthFactor: Float = 1f
 ) {
     val finish = material.inlayFinish()
+    val cosAngle = cos(viewAngleRad.toDouble()).toFloat().coerceIn(0.32f, 1f)
+    val sinAngle = sin(viewAngleRad.toDouble()).toFloat()
 
-    // 1. Soft Ambient & Contact Drop Shadow for physical separation from backdrop
+    // 1. Dual Contact & Depth Drop Shadow
     drawCircle(
-        color = Color.Black.copy(alpha = if (isNightMode) 0.56f else 0.16f),
-        radius = radius * 1.13f,
+        color = Color.Black.copy(alpha = (if (isNightMode) 0.56f else 0.16f) * (0.45f + 0.55f * depthFactor)),
+        radius = radius * 1.12f,
         center = Offset(center.x + radius * 0.05f, center.y + radius * 0.12f)
     )
-    drawCircle(
-        color = Color.Black.copy(alpha = if (isNightMode) 0.65f else 0.24f),
-        radius = radius * 1.02f,
-        center = Offset(center.x + radius * 0.025f, center.y + radius * 0.06f)
-    )
 
-    // 2. Soft Focal Clasp Halo BEHIND the bead (never obscures the stone or engraving)
+    // 2. Soft Focal Clasp Halo BEHIND the center bead
     if (isHighlighted) {
-        val auraLight = lerp(material.lightColor, highlightAccentLight, 0.45f)
-        val auraMid = lerp(material.baseColor, highlightAccent, 0.50f)
+        val auraLight = lerp(material.lightColor, highlightAccentLight, 0.48f)
+        val auraMid = lerp(material.baseColor, highlightAccent, 0.52f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    auraLight.copy(alpha = 0.58f),
-                    auraMid.copy(alpha = 0.26f),
+                    auraLight.copy(alpha = 0.62f),
+                    auraMid.copy(alpha = 0.28f),
                     Color.Transparent
                 ),
                 center = center,
-                radius = radius * 1.88f
+                radius = radius * 1.85f
             ),
-            radius = radius * 1.88f,
+            radius = radius * 1.85f,
             center = center
         )
     }
@@ -836,10 +1037,13 @@ private fun DrawScope.drawArtisanBead(
         }
     }
 
-    // 4. Studio-Lit 3D Sphere Gradient (Key -> Gemstone Body -> Deep Rim -> Bounce Light)
+    // 4. Studio-Lit 3D Sphere Shading with dynamic light-vector shift
     val beadClip = Path().apply {
         addOval(Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius))
     }
+
+    val keyLightOffsetX = (-0.34f - sinAngle * 0.12f) * radius
+    val keyLightOffsetY = -0.35f * radius
 
     drawCircle(
         brush = Brush.radialGradient(
@@ -847,10 +1051,10 @@ private fun DrawScope.drawArtisanBead(
                 material.lightColor,
                 material.baseColor,
                 material.darkColor,
-                Color.Black.copy(alpha = 0.56f)
+                Color.Black.copy(alpha = 0.60f)
             ),
-            center = Offset(center.x - radius * 0.34f, center.y - radius * 0.34f),
-            radius = radius * 1.38f
+            center = Offset(center.x + keyLightOffsetX, center.y + keyLightOffsetY),
+            radius = radius * 1.42f
         ),
         radius = radius,
         center = center
@@ -860,30 +1064,69 @@ private fun DrawScope.drawArtisanBead(
         // 5. Internal Mineral Texture & Subsurface Depth
         drawMaterialTexture(center = center, radius = radius, material = material, finish = finish)
 
-        // 6. Sculptural Islamic Craft & Directional Inlay
-        drawBeadInlayCraft(center = center, radius = radius, finish = finish, design = design)
+        // 6. 3D Perspective-Foreshortened Islamic Craft & Directional Inlay
+        val shiftX = -sinAngle * radius * 0.22f
+        translate(left = shiftX, top = 0f) {
+            scale(scaleX = cosAngle, scaleY = 1f, pivot = center) {
+                drawBeadInlayCraft(center = center, radius = radius, finish = finish, design = design)
+            }
+        }
 
-        // 7. Soft Bottom-Right Studio Bounce Reflection & Subsurface Rim
+        // 7. Bottom-Right Studio Bounce Light & Volumetric Fresnel Rim Glow
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(material.lightColor.copy(alpha = 0.24f), Color.Transparent),
-                center = Offset(center.x + radius * 0.45f, center.y + radius * 0.45f),
-                radius = radius * 0.55f
+                colors = listOf(material.lightColor.copy(alpha = 0.26f), Color.Transparent),
+                center = Offset(center.x + radius * 0.44f, center.y + radius * 0.44f),
+                radius = radius * 0.56f
             ),
-            radius = radius * 0.55f,
-            center = Offset(center.x + radius * 0.45f, center.y + radius * 0.45f)
+            radius = radius * 0.56f,
+            center = Offset(center.x + radius * 0.44f, center.y + radius * 0.44f)
         )
+
+        // Futuristic bottom stage bounce tint on foreground beads
+        if (depthFactor > 0.65f) {
+            val bounceAlpha = ((depthFactor - 0.65f) / 0.35f) * (if (isNightMode) 0.26f else 0.16f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(highlightAccentLight.copy(alpha = bounceAlpha), Color.Transparent),
+                    center = Offset(center.x, center.y + radius * 0.78f),
+                    radius = radius * 0.70f
+                ),
+                radius = radius * 0.70f,
+                center = Offset(center.x, center.y + radius * 0.78f)
+            )
+        }
+
+        // Crisp spherical Fresnel rim catchlight
         drawCircle(
-            color = material.lightColor.copy(alpha = if (isNightMode) 0.30f else 0.38f),
-            radius = radius * 0.95f,
-            center = Offset(center.x + radius * 0.03f, center.y + radius * 0.03f),
-            style = Stroke(width = (radius * 0.032f).coerceAtLeast(1.4f))
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isNightMode) 0.38f else 0.48f),
+                    material.lightColor.copy(alpha = 0.18f),
+                    highlightAccentLight.copy(alpha = if (isHighlighted) 0.45f else 0.15f)
+                ),
+                start = Offset(center.x - radius, center.y - radius),
+                end = Offset(center.x + radius, center.y + radius)
+            ),
+            radius = radius * 0.96f,
+            center = center,
+            style = Stroke(width = (radius * 0.036f).coerceAtLeast(1.4f))
         )
+
+        // Subtle atmospheric depth shading on distant side beads so foreground pops
+        if (depthFactor < 0.85f) {
+            val dimAlpha = ((0.85f - depthFactor) * 0.32f).coerceIn(0f, 0.28f)
+            drawCircle(
+                color = (if (isNightMode) Color(0xFF040A0D) else Color(0xFFD8D0C4)).copy(alpha = dimAlpha),
+                radius = radius,
+                center = center
+            )
+        }
     }
 
     // 8. Clean Recessed Cord-Hole Passages along the Horizontal Axis
     val holeX = radius * 0.89f
-    val holeRx = radius * 0.075f
+    val holeRx = (radius * 0.075f * (0.65f + 0.35f * cosAngle)).coerceAtLeast(1.2f)
     val holeRy = radius * 0.135f
     listOf(-holeX, holeX).forEach { dx ->
         drawOval(
@@ -913,7 +1156,7 @@ private fun DrawScope.drawArtisanBead(
         )
     }
 
-    // 10. Crisp Upper-Left Specular Jewel Reflection (never dims center craft)
+    // 10. Crisp Studio Softbox Specular Reflection
     val specAlpha = if (material in listOf(
             BeadMaterial.PEARL,
             BeadMaterial.ROYAL_JADE,
@@ -922,30 +1165,31 @@ private fun DrawScope.drawArtisanBead(
             BeadMaterial.TURQUOISE_FIROZA,
             BeadMaterial.MADINAH_ROSE
         ) || isMarker
-    ) 0.72f else 0.56f
+    ) 0.76f else 0.60f
 
+    val specCenter = Offset(center.x + keyLightOffsetX * 1.15f, center.y + keyLightOffsetY * 1.15f)
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(Color.White.copy(alpha = specAlpha), Color.Transparent),
-            center = Offset(center.x - radius * 0.44f, center.y - radius * 0.44f),
-            radius = radius * 0.25f
+            center = specCenter,
+            radius = radius * 0.27f
         ),
-        radius = radius * 0.25f,
-        center = Offset(center.x - radius * 0.44f, center.y - radius * 0.44f)
+        radius = radius * 0.27f,
+        center = specCenter
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.90f),
+        color = Color.White.copy(alpha = 0.92f),
         radius = radius * 0.068f,
-        center = Offset(center.x - radius * 0.37f, center.y - radius * 0.48f)
+        center = Offset(specCenter.x + radius * 0.05f, specCenter.y - radius * 0.04f)
     )
 
-    // 11. Subtle Outer Clasp Rim Highlight when bead rests at center
+    // 11. Luminous Spatial Clasp Rim Highlight when bead rests at focal center
     if (isHighlighted) {
         drawCircle(
-            color = lerp(finish.highlight, highlightAccentLight, 0.45f).copy(alpha = 0.52f),
-            radius = radius * 1.015f,
+            color = lerp(finish.highlight, highlightAccentLight, 0.50f).copy(alpha = 0.62f),
+            radius = radius * 1.022f,
             center = center,
-            style = Stroke(width = (radius * 0.028f).coerceAtLeast(1.4f))
+            style = Stroke(width = (radius * 0.030f).coerceAtLeast(1.5f))
         )
     }
 }
@@ -958,7 +1202,6 @@ private fun DrawScope.drawMaterialTexture(
 ) {
     when (material) {
         BeadMaterial.OLIVE_WOOD -> {
-            // Smooth flowing diagonal wood-grain ribbons following spherical curvature
             for (g in -1..1) {
                 val yShift = g * radius * 0.38f
                 val grain = Path().apply {
@@ -978,7 +1221,6 @@ private fun DrawScope.drawMaterialTexture(
         }
 
         BeadMaterial.TIGER_EYE -> {
-            // Warm glowing diagonal chatoyant silk sheen across the stone
             val silk = Path().apply {
                 moveTo(center.x - radius * 1.1f, center.y - radius * 0.36f)
                 quadraticTo(center.x, center.y - radius * 0.18f, center.x + radius * 1.1f, center.y - radius * 0.06f)
@@ -1132,7 +1374,6 @@ private fun DrawScope.drawBeadInlayCraft(
         end = Offset(center.x + radius * 0.55f, center.y + radius * 0.55f)
     )
 
-    // Helper for clean directional bevel engraving (recessed shadow shifted +dx/+dy, metallic face cleanly aligned)
     fun drawBevelStroke(path: Path, width: Float, join: StrokeJoin = StrokeJoin.Round) {
         drawPath(
             path = path,
@@ -1150,7 +1391,6 @@ private fun DrawScope.drawBeadInlayCraft(
         BeadDesign.CLASSIC_SMOOTH -> Unit
 
         BeadDesign.MAMLUK_GOLD_BAND -> {
-            // Sculpted 3D metallic waist belt curving naturally along spherical longitude
             val halfW = radius * 0.145f
             val bow = radius * 0.16f
             val collarPath = Path().apply {
@@ -1160,7 +1400,6 @@ private fun DrawScope.drawBeadInlayCraft(
                 quadraticTo(center.x + halfW + bow, center.y, center.x + halfW, center.y - radius)
                 close()
             }
-            // Spherical light shading vertically along the belt
             drawPath(
                 path = collarPath,
                 brush = Brush.verticalGradient(
@@ -1169,7 +1408,6 @@ private fun DrawScope.drawBeadInlayCraft(
                     endY = center.y + radius
                 )
             )
-            // Crisp flanking filigree wire rims
             val leftRim = Path().apply {
                 moveTo(center.x - halfW, center.y - radius)
                 quadraticTo(center.x - halfW + bow, center.y, center.x - halfW, center.y + radius)
@@ -1182,7 +1420,6 @@ private fun DrawScope.drawBeadInlayCraft(
             drawPath(path = leftRim, color = recess, style = Stroke(width = rimW))
             drawPath(path = rightRim, color = recess, style = Stroke(width = rimW))
 
-            // 5 delicately domed granulation pearls down the center meridian
             for (step in -2..2) {
                 val t = step / 2.65f
                 val py = center.y + t * radius * 0.78f
@@ -1194,7 +1431,6 @@ private fun DrawScope.drawBeadInlayCraft(
         }
 
         BeadDesign.RUB_AL_HIZB -> {
-            // Crisp interlocking Alhambra 8-pointed Rub al-Hizb wire inlay flush with the bead surface
             val sqHalf = radius * 0.39f
             val strokeW = (radius * 0.056f).coerceAtLeast(1.7f)
 
@@ -1214,7 +1450,6 @@ private fun DrawScope.drawBeadInlayCraft(
         }
 
         BeadDesign.ANDALUSIAN_LATTICE -> {
-            // Clean horizontal woven chevron & diamond belt wrapping smoothly along the cord equator
             val bandH = radius * 0.28f
             val strokeW = (radius * 0.046f).coerceAtLeast(1.4f)
             val bow = radius * 0.09f
@@ -1230,7 +1465,6 @@ private fun DrawScope.drawBeadInlayCraft(
             drawBevelStroke(topEdge, strokeW * 0.85f)
             drawBevelStroke(bottomEdge, strokeW * 0.85f)
 
-            // Crisp continuous horizontal zig-zag chevron forming 3 balanced diamonds across the face
             val chevron = Path().apply {
                 val seg = radius * 0.42f
                 moveTo(center.x - seg * 2.5f, center.y)
@@ -1252,14 +1486,12 @@ private fun DrawScope.drawBeadInlayCraft(
             drawBevelStroke(chevron, strokeW)
             drawBevelStroke(chevronMirror, strokeW)
 
-            // Small central jewel beads inside each woven diamond
             listOf(-radius * 0.42f, 0f, radius * 0.42f).forEach { dx ->
                 drawCircle(color = finish.highlight, radius = (radius * 0.042f).coerceAtLeast(1.3f), center = Offset(center.x + dx, center.y + bow * 0.45f))
             }
         }
 
         BeadDesign.CRESCENT_INLAY -> {
-            // Flush-inlaid Ottoman Crescent & 8-point Star with clean directional drop shadow
             val outerR = radius * 0.36f
             val moonCenter = Offset(center.x - radius * 0.07f, center.y + radius * 0.02f)
             val outerMoon = Path().apply {
@@ -1297,7 +1529,6 @@ private fun DrawScope.drawBeadInlayCraft(
         }
 
         BeadDesign.DAMASCENE_FILIGREE -> {
-            // 8-petal carved rosette mandala with gentle axial leaf accents toward the cord holes
             val petalCount = 8
             val strokeW = (radius * 0.046f).coerceAtLeast(1.4f)
             val petalLen = radius * 0.56f
@@ -1325,7 +1556,6 @@ private fun DrawScope.drawBeadInlayCraft(
                     drawPath(path = petal, brush = metalBrush, style = Stroke(width = strokeW))
                 }
             }
-            // Subtle flanking axis filigree dots pointing cleanly toward string holes
             listOf(-radius * 0.66f, radius * 0.66f).forEach { dx ->
                 drawCircle(color = finish.highlight, radius = (radius * 0.040f).coerceAtLeast(1.2f), center = Offset(center.x + dx, center.y))
             }
@@ -1334,7 +1564,6 @@ private fun DrawScope.drawBeadInlayCraft(
         }
 
         BeadDesign.KUFI_GEOMETRIC -> {
-            // Faceted geometric octagonal Kufic seal with soft facet plane shading & crisp inlaid wires
             val strokeW = (radius * 0.052f).coerceAtLeast(1.6f)
             fun makeOctagon(r: Float, rotDeg: Float): Path = Path().apply {
                 for (v in 0 until 8) {
@@ -1348,7 +1577,6 @@ private fun DrawScope.drawBeadInlayCraft(
             val outerOct = makeOctagon(radius * 0.56f, 22.5f)
             val innerOct = makeOctagon(radius * 0.30f, 0f)
 
-            // Subtle sunlit-vs-shaded jewel facet tint inside the outer medallion
             drawPath(
                 path = outerOct,
                 brush = Brush.linearGradient(
@@ -1379,21 +1607,22 @@ private fun DrawScope.drawCenterMarkerAndTassel(
     val markerColor = if (isNightMode) markerLightTheme else markerColorTheme
     val glowColor = if (isNightMode) markerColorTheme.copy(alpha = 0.35f) else markerLightTheme.copy(alpha = 0.45f)
 
-    val topY = centerY - beadRadius * 1.48f
-    val bottomY = centerY + beadRadius * 1.28f
-    val arrowW = (beadRadius * 0.16f).coerceAtLeast(7f)
-    val arrowH = (beadRadius * 0.22f).coerceAtLeast(10f)
+    val topY = centerY - beadRadius * 1.62f
+    val bottomY = centerY + beadRadius * 1.46f
+    val arrowW = (beadRadius * 0.14f).coerceAtLeast(6f)
+    val arrowH = (beadRadius * 0.19f).coerceAtLeast(8f)
 
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(glowColor, Color.Transparent),
             center = Offset(centerX, centerY),
-            radius = beadRadius * 1.85f
+            radius = beadRadius * 2.05f
         ),
-        radius = beadRadius * 1.85f,
+        radius = beadRadius * 2.05f,
         center = Offset(centerX, centerY)
     )
 
+    // Sleek precision diamond alignment reticle markers top & bottom
     val topArrow = Path().apply {
         moveTo(centerX, topY + arrowH)
         lineTo(centerX - arrowW, topY)
@@ -1404,22 +1633,14 @@ private fun DrawScope.drawCenterMarkerAndTassel(
 
     val bottomArrow = Path().apply {
         moveTo(centerX, bottomY - arrowH)
-        lineTo(centerX - arrowW * 0.9f, bottomY)
-        lineTo(centerX + arrowW * 0.9f, bottomY)
+        lineTo(centerX - arrowW * 0.85f, bottomY)
+        lineTo(centerX + arrowW * 0.85f, bottomY)
         close()
     }
     drawPath(path = bottomArrow, color = markerColor)
 
-    drawLine(
-        color = markerColor.copy(alpha = 0.38f),
-        start = Offset(centerX, topY + arrowH * 1.3f),
-        end = Offset(centerX, bottomY - arrowH * 1.2f),
-        strokeWidth = (beadRadius * 0.036f).coerceAtLeast(1.8f),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(beadRadius * 0.14f, beadRadius * 0.14f), 0f)
-    )
-
-    val availableBelow = (canvasHeight - bottomY - 10f).coerceAtLeast(42f)
-    val tasselTotalLen = availableBelow.coerceIn(beadRadius * 1.35f, beadRadius * 2.35f)
+    val availableBelow = (canvasHeight - bottomY - 8f).coerceAtLeast(36f)
+    val tasselTotalLen = availableBelow.coerceIn(beadRadius * 1.10f, beadRadius * 1.95f)
     val pivot = Offset(centerX, bottomY + beadRadius * 0.06f)
 
     val silkBase = when (material) {
@@ -1450,16 +1671,16 @@ private fun DrawScope.drawCenterMarkerAndTassel(
     rotate(degrees = tasselAngleDeg, pivot = pivot) {
         drawCircle(
             color = finish.mid,
-            radius = (beadRadius * 0.105f).coerceAtLeast(5.0f),
+            radius = (beadRadius * 0.095f).coerceAtLeast(4.5f),
             center = pivot,
-            style = Stroke(width = (beadRadius * 0.048f).coerceAtLeast(2.4f))
+            style = Stroke(width = (beadRadius * 0.044f).coerceAtLeast(2.2f))
         )
 
-        val capTopY = pivot.y + beadRadius * 0.09f
-        val capHeight = (tasselTotalLen * 0.25f).coerceIn(beadRadius * 0.24f, beadRadius * 0.44f)
+        val capTopY = pivot.y + beadRadius * 0.08f
+        val capHeight = (tasselTotalLen * 0.25f).coerceIn(beadRadius * 0.22f, beadRadius * 0.40f)
         val capBottomY = capTopY + capHeight
-        val capTopHalfW = beadRadius * 0.115f
-        val capBottomHalfW = beadRadius * 0.24f
+        val capTopHalfW = beadRadius * 0.105f
+        val capBottomHalfW = beadRadius * 0.22f
 
         val knotCapPath = Path().apply {
             moveTo(centerX - capTopHalfW, capTopY)
@@ -1481,7 +1702,7 @@ private fun DrawScope.drawCenterMarkerAndTassel(
             color = finish.highlight,
             start = Offset(centerX - capBottomHalfW - 1f, capBottomY),
             end = Offset(centerX + capBottomHalfW + 1f, capBottomY),
-            strokeWidth = (beadRadius * 0.048f).coerceAtLeast(2.4f),
+            strokeWidth = (beadRadius * 0.044f).coerceAtLeast(2.2f),
             cap = StrokeCap.Round
         )
 
@@ -1491,9 +1712,9 @@ private fun DrawScope.drawCenterMarkerAndTassel(
         for (s in 0 until strandCount) {
             val fraction = (s / (strandCount - 1).toFloat()) - 0.5f
             val startX = centerX + fraction * (capBottomHalfW * 1.65f)
-            val endX = centerX + fraction * (capBottomHalfW * 3.1f)
-            val curveCtrlX = centerX + fraction * (capBottomHalfW * 2.1f)
-            val strandEndY = fringeBottomY - abs(fraction) * (beadRadius * 0.12f)
+            val endX = centerX + fraction * (capBottomHalfW * 3.0f)
+            val curveCtrlX = centerX + fraction * (capBottomHalfW * 2.05f)
+            val strandEndY = fringeBottomY - abs(fraction) * (beadRadius * 0.10f)
 
             val strandPath = Path().apply {
                 moveTo(startX, fringeTopY)
@@ -1517,7 +1738,7 @@ private fun DrawScope.drawCenterMarkerAndTassel(
                     endY = strandEndY
                 ),
                 style = Stroke(
-                    width = (beadRadius * (if (isAccentStrand) 0.044f else 0.056f)).coerceAtLeast(2.0f),
+                    width = (beadRadius * (if (isAccentStrand) 0.040f else 0.052f)).coerceAtLeast(1.8f),
                     cap = StrokeCap.Round
                 )
             )

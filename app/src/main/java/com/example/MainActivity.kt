@@ -7,12 +7,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BarChart
@@ -124,19 +128,36 @@ fun TasbihApp(viewModel: TasbihViewModel) {
         bottomBar = {
             val navItemColors = NavigationBarItemDefaults.colors(
                 selectedIconColor = if (isNightMode) palette.background else palette.textPrimary,
-                selectedTextColor = if (isNightMode) palette.accent else palette.accent,
+                selectedTextColor = palette.accent,
                 indicatorColor = if (isNightMode) palette.accent else palette.primaryContainer,
                 unselectedIconColor = if (isNightMode) Color.White.copy(alpha = 0.62f) else palette.textSecondary,
                 unselectedTextColor = if (isNightMode) Color.White.copy(alpha = 0.62f) else palette.textSecondary
             )
 
-            NavigationBar(
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .testTag("main_bottom_nav"),
-                containerColor = palette.surface,
-                tonalElevation = 8.dp
+            Column(
+                modifier = Modifier.background(palette.surface.copy(alpha = 0.96f))
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    palette.accentLight.copy(alpha = if (isNightMode) 0.42f else 0.30f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                NavigationBar(
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .testTag("main_bottom_nav"),
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
                 // 1. Tasbih Bead Tab
                 NavigationBarItem(
                     selected = currentTab == MainTab.TASBIH,
@@ -211,6 +232,7 @@ fun TasbihApp(viewModel: TasbihViewModel) {
                     colors = navItemColors,
                     modifier = Modifier.testTag("nav_tab_settings")
                 )
+                }
             }
         }
     ) { innerPadding ->

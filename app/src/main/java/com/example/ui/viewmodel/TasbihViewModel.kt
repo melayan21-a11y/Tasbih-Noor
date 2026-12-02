@@ -215,15 +215,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     private var milestoneDismissJob: Job? = null
     private var lastCelebratedGoalDate: String? = null
 
-    // Auto-Guide Pacing Mode
-    private val _isAutoGuiding = MutableStateFlow(false)
-    val isAutoGuiding: StateFlow<Boolean> = _isAutoGuiding.asStateFlow()
-
-    private val _autoGuideSpeedSeconds = MutableStateFlow(2.5f)
-    val autoGuideSpeedSeconds: StateFlow<Float> = _autoGuideSpeedSeconds.asStateFlow()
-
-    private var autoGuideJob: Job? = null
-
     // Reminders
     private val _reminders = MutableStateFlow(
         listOf(
@@ -325,7 +316,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
             _salahSetStage.value = SalahSetStage.SUBHANALLAH
         }
         applyPlaylistStepDhikr(steps[0])
-        stopAutoGuide()
     }
 
     private fun applyPlaylistStepDhikr(step: DhikrPlaylistStep) {
@@ -398,7 +388,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         _lapsCompleted.value = 0
         preferences.selectedDhikrId = dhikr.id
         preferences.savedTargetCount = dhikr.defaultTarget
-        stopAutoGuide()
     }
 
     fun selectNextDhikr() {
@@ -648,7 +637,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
             _currentCount.value = 0
         }
         _lapsCompleted.value = 0
-        stopAutoGuide()
     }
 
     fun setTargetCount(target: Int) {
@@ -760,33 +748,6 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     fun setKeepScreenAwake(enabled: Boolean) {
         _keepScreenAwake.value = enabled
         preferences.keepScreenAwake = enabled
-    }
-
-    fun toggleAutoGuide() {
-        if (_isAutoGuiding.value) {
-            stopAutoGuide()
-        } else {
-            startAutoGuide()
-        }
-    }
-
-    private fun startAutoGuide() {
-        _isAutoGuiding.value = true
-        autoGuideJob?.cancel()
-        autoGuideJob = viewModelScope.launch {
-            while (isActive && _isAutoGuiding.value) {
-                delay(600)
-                onBeadPulled()
-                val waitMillis = (_autoGuideSpeedSeconds.value * 1000).toLong()
-                delay(waitMillis)
-            }
-        }
-    }
-
-    fun stopAutoGuide() {
-        _isAutoGuiding.value = false
-        autoGuideJob?.cancel()
-        autoGuideJob = null
     }
 
     fun addCustomDhikr(

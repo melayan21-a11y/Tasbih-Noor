@@ -89,6 +89,16 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("center_counter_button").performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("bead_studio_button").assertIsDisplayed().performClick()
+        composeTestRule.mainClock.advanceTimeBy(400)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("bead_studio_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("bead_studio_done_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("studio_material_royal_jade").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("bead_studio_done_btn").performClick()
+        composeTestRule.mainClock.advanceTimeBy(400)
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag("today_count_badge").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("goal_preset_500").performClick()
