@@ -204,6 +204,38 @@ class TasbihPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_NOOR_RIPPLE_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_NOOR_RIPPLE_ENABLED, value).apply()
 
+    var learnedAllahNames: Set<Int>
+        get() {
+            val raw = prefs.getString(KEY_LEARNED_ALLAH_NAMES, "") ?: ""
+            if (raw.isBlank()) return emptySet()
+            return raw.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+        }
+        set(value) {
+            prefs.edit()
+                .putString(KEY_LEARNED_ALLAH_NAMES, value.sorted().joinToString(","))
+                .apply()
+        }
+
+    fun isReminderEnabled(id: Int, defaultEnabled: Boolean): Boolean =
+        prefs.getBoolean("pref_reminder_enabled_$id", defaultEnabled)
+
+    fun setReminderEnabled(id: Int, enabled: Boolean) {
+        prefs.edit().putBoolean("pref_reminder_enabled_$id", enabled).apply()
+    }
+
+    fun getReminderHour(id: Int, defaultHour: Int): Int =
+        prefs.getInt("pref_reminder_hour_$id", defaultHour)
+
+    fun getReminderMinute(id: Int, defaultMinute: Int): Int =
+        prefs.getInt("pref_reminder_minute_$id", defaultMinute)
+
+    fun setReminderTime(id: Int, hour: Int, minute: Int) {
+        prefs.edit()
+            .putInt("pref_reminder_hour_$id", hour)
+            .putInt("pref_reminder_minute_$id", minute)
+            .apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "tasbih_user_preferences"
         private const val KEY_SOUND_TYPE = "pref_sound_type"
@@ -233,6 +265,7 @@ class TasbihPreferences(context: Context) {
         private const val KEY_MILESTONE_CHIME_ENABLED = "pref_milestone_chime_enabled"
         private const val KEY_FOCUS_MODE = "pref_focus_mode"
         private const val KEY_NOOR_RIPPLE_ENABLED = "pref_noor_ripple_enabled"
+        private const val KEY_LEARNED_ALLAH_NAMES = "pref_learned_allah_names"
     }
 }
 

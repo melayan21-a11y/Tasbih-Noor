@@ -53,18 +53,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.example.R
+import com.example.ui.components.SacredGlassCard
+import com.example.ui.components.SanctuaryAtmosphericBackdrop
+import com.example.ui.components.SanctuaryScreenHeader
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.EditorialSerifFontFamily
 import com.example.ui.theme.LocalTasbihPalette
+import com.example.ui.viewmodel.AiPanelState
 import com.example.ui.viewmodel.MonthDayStat
 import com.example.ui.viewmodel.TasbihViewModel
 import java.text.SimpleDateFormat
@@ -72,6 +81,7 @@ import java.util.Calendar
 import java.util.Locale
 
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 
 @Composable
 fun AnalyticsScreen(
@@ -89,6 +99,7 @@ fun AnalyticsScreen(
     val lifetimeTotal by viewModel.lifetimeTotal.collectAsState()
     val streakInfo by viewModel.streakInfo.collectAsState()
     val currentCalMonth by viewModel.currentCalendarMonth.collectAsState()
+    val weeklyInsightState by viewModel.weeklyInsightState.collectAsState()
 
     val monthDays = remember(dailyTotals, currentCalMonth) {
         viewModel.getMonthDays(dailyTotals, currentCalMonth)
@@ -111,41 +122,27 @@ fun AnalyticsScreen(
     val monthFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
     val monthTitle = monthFormat.format(currentCalMonth.time)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-    ) {
-        Image(
-            painter = painterResource(id = palette.backgroundRes),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = if (isNightMode) 0.24f else 0.16f
+    Box(modifier = modifier.fillMaxSize()) {
+        SanctuaryAtmosphericBackdrop(
+            palette = palette,
+            artAlpha = if (isNightMode) 0.25f else 0.17f
         )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Screen Header
             item {
-                Column {
-                    Text(
-                        text = "Dhikr Progress Dashboard",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headingColor
-                    )
-                    Text(
-                        text = "Monthly consistency analytics and spiritual milestones",
-                        fontSize = 13.sp,
-                        color = palette.textSecondary
-                    )
-                }
+                SanctuaryScreenHeader(
+                    title = "Spiritual Rhythm",
+                    subtitle = "Monthly consistency heatmap, devotion milestones & AI reflection",
+                    palette = palette,
+                    badgeText = "Insights"
+                )
             }
 
             // Streak & Total Highlights Row
@@ -155,15 +152,13 @@ fun AnalyticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Active Streak Card
-                    Card(
+                    SacredGlassCard(
+                        palette = palette,
+                        emphasized = true,
+                        cornerRadius = 20.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("streak_card"),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = palette.primaryContainer.copy(alpha = 0.94f)
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                            .testTag("streak_card")
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -174,19 +169,21 @@ fun AnalyticsScreen(
                                     imageVector = Icons.Default.LocalFireDepartment,
                                     contentDescription = "Streak",
                                     tint = Color(0xFFFF6D00),
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "Daily Streak",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = headingColor
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "${streakInfo.currentStreak} Days",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary
@@ -200,15 +197,12 @@ fun AnalyticsScreen(
                     }
 
                     // Lifetime Total Card
-                    Card(
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 20.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("lifetime_total_card"),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = palette.surface.copy(alpha = 0.94f)
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+                            .testTag("lifetime_total_card")
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -219,25 +213,28 @@ fun AnalyticsScreen(
                                     imageVector = Icons.Default.Timeline,
                                     contentDescription = "Total",
                                     tint = palette.accent,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "Lifetime Dhikr",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = headingColor
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "$lifetimeTotal",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
                             Text(
                                 text = "Today: $todayTotal",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 11.sp,
                                 color = palette.textSecondary
                             )
@@ -259,14 +256,13 @@ fun AnalyticsScreen(
                 val percentInt = (goalFraction * 100).toInt()
                 val remaining = (dailyGoalTarget - todayTotal).coerceAtLeast(0)
 
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     onClick = { showGoalDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("daily_goal_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("daily_goal_card")
                 ) {
                     Row(
                         modifier = Modifier
@@ -275,27 +271,48 @@ fun AnalyticsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size(74.dp),
+                            modifier = Modifier.size(78.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
+                                val side = size.minDimension * 0.56f
+                                val tl = androidx.compose.ui.geometry.Offset(
+                                    center.x - side / 2f,
+                                    center.y - side / 2f
+                                )
+                                val rectSize = androidx.compose.ui.geometry.Size(side, side)
+                                drawRect(
+                                    color = palette.accentLight.copy(alpha = 0.16f),
+                                    topLeft = tl,
+                                    size = rectSize,
+                                    style = Stroke(width = 0.9.dp.toPx())
+                                )
+                                rotate(degrees = 45f, pivot = center) {
+                                    drawRect(
+                                        color = palette.accentLight.copy(alpha = 0.16f),
+                                        topLeft = tl,
+                                        size = rectSize,
+                                        style = Stroke(width = 0.9.dp.toPx())
+                                    )
+                                }
                                 drawArc(
-                                    color = palette.cardBorder.copy(alpha = 0.45f),
+                                    color = palette.cardBorder.copy(alpha = 0.40f),
                                     startAngle = -90f,
                                     sweepAngle = 360f,
                                     useCenter = false,
-                                    style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                                    style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round)
                                 )
                                 drawArc(
                                     color = palette.accent,
                                     startAngle = -90f,
                                     sweepAngle = animatedSweep,
                                     useCenter = false,
-                                    style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                                    style = Stroke(width = 7.5.dp.toPx(), cap = StrokeCap.Round)
                                 )
                             }
                             Text(
                                 text = "$percentInt%",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
@@ -312,7 +329,8 @@ fun AnalyticsScreen(
                             ) {
                                 Text(
                                     text = "Daily Dhikr Target",
-                                    fontSize = 15.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = headingColor
                                 )
@@ -332,6 +350,7 @@ fun AnalyticsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "$todayTotal / $dailyGoalTarget beads today",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.textPrimary
@@ -350,16 +369,161 @@ fun AnalyticsScreen(
                 }
             }
 
-            // Monthly Consistency Heatmap Card
+            // Gemini 4 Hydrogen Weekly Spiritual Rhythm Card
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    emphasized = weeklyInsightState is AiPanelState.Success,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("monthly_consistency_heatmap"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("weekly_ai_insight_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "Weekly AI Reflection",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Weekly Spiritual Rhythm",
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headingColor
+                                )
+                            }
+                            if (weeklyInsightState is AiPanelState.Success) {
+                                IconButton(
+                                    onClick = { viewModel.generateWeeklyInsight() },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Refresh insight",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        when (val state = weeklyInsightState) {
+                            is AiPanelState.Idle -> {
+                                Text(
+                                    text = "Let Gemini 4 Hydrogen reflect on your last 7 days of dhikr and suggest a balanced daily bead goal.",
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Button(
+                                    onClick = { viewModel.generateWeeklyInsight() },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.accent,
+                                        contentColor = palette.onPrimaryColor
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("generate_weekly_insight_btn")
+                                ) {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Generate Weekly Reflection", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            is AiPanelState.Loading -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(color = palette.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("Reading your weekly dhikr rhythm...", fontSize = 12.5.sp, color = palette.textSecondary)
+                                }
+                            }
+                            is AiPanelState.Error -> {
+                                Text(text = state.message, fontSize = 12.sp, color = palette.textSecondary)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = { viewModel.generateWeeklyInsight() },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            is AiPanelState.Success -> {
+                                val insight = state.data
+                                Text(
+                                    text = insight.headline,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = insight.observation,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp,
+                                    color = palette.textPrimary
+                                )
+                                if (insight.encouragement.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = insight.encouragement,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = palette.accent
+                                    )
+                                }
+                                if (insight.suggestedDailyGoal != dailyGoalTarget) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    OutlinedButton(
+                                        onClick = { viewModel.setDailyGoalTarget(insight.suggestedDailyGoal) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = sacredGlassStroke(palette, emphasized = true),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "Apply Suggested Daily Goal (${insight.suggestedDailyGoal} beads)",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Monthly Consistency Heatmap Card
+            item {
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("monthly_consistency_heatmap")
                 ) {
                     Column(
                         modifier = Modifier
@@ -374,13 +538,14 @@ fun AnalyticsScreen(
                             Column {
                                 Text(
                                     text = "Monthly Consistency",
-                                    fontSize = 16.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = headingColor
                                 )
                                 Text(
                                     text = monthTitle,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.5.sp,
                                     color = palette.textSecondary
                                 )
                             }
@@ -525,14 +690,12 @@ fun AnalyticsScreen(
 
             // Dhikr Distribution Breakdown
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("dhikr_distribution_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("dhikr_distribution_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -541,7 +704,8 @@ fun AnalyticsScreen(
                     ) {
                         Text(
                             text = "Most Recited Prayers",
-                            fontSize = 16.sp,
+                            fontFamily = EditorialSerifFontFamily,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = headingColor
                         )
@@ -655,14 +819,12 @@ fun AnalyticsScreen(
 
             // Spiritual Milestones & Perpetual Devotion Mastery
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("milestones_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("milestones_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -678,7 +840,8 @@ fun AnalyticsScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Spiritual Milestones & Ranks",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )

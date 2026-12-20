@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
@@ -83,7 +84,8 @@ import com.example.R
 import com.example.data.model.AthkarItem
 import com.example.data.model.AthkarRepository
 import com.example.data.model.AthkarType
-import com.example.data.model.DhikrItem
+import com.example.ui.components.TafakkurReflectionDialog
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.ArabicCalligraphyFontFamily
 import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
@@ -111,6 +113,8 @@ fun AthkarReaderScreen(
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
     val milestoneChimeEnabled by viewModel.milestoneChimeEnabled.collectAsState()
     val noorRippleEnabled by viewModel.noorRippleEnabled.collectAsState()
+    val reflectionState by viewModel.reflectionState.collectAsState()
+    var showReflectDialog by remember { mutableStateOf(false) }
 
     val tapRipples = remember { mutableStateListOf<Animatable<Float, *>>() }
     val rippleScope = rememberCoroutineScope()
@@ -126,6 +130,27 @@ fun AthkarReaderScreen(
     val currentItem = items.getOrElse(currentIndex) { items.first() }
     val target = currentItem.targetCount
     val isItemDone = currentItemCount >= target
+
+    if (showReflectDialog) {
+        TafakkurReflectionDialog(
+            title = currentItem.transliteration,
+            arabic = currentItem.arabicText,
+            reflectionState = reflectionState,
+            palette = palette,
+            onRetry = {
+                viewModel.reflectOnDhikr(
+                    title = currentItem.transliteration,
+                    arabic = currentItem.arabicText,
+                    translation = currentItem.englishTranslation,
+                    reference = currentItem.reference
+                )
+            },
+            onDismiss = {
+                viewModel.clearReflection()
+                showReflectDialog = false
+            }
+        )
+    }
 
     Box(
         modifier = modifier
@@ -415,36 +440,78 @@ fun AthkarReaderScreen(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(palette.surfaceVariant.copy(alpha = 0.72f))
-                                    .clickable { showVirtue = !showVirtue }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = "Virtue",
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.surfaceVariant.copy(alpha = 0.72f))
+                                        .clickable { showVirtue = !showVirtue }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = "Virtue",
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Hadith Virtue",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = headingColor
+                                        )
+                                    }
                                     Text(
-                                        text = "Hadith Virtue & Reference",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = headingColor
+                                        text = if (showVirtue) "▲" else "▼",
+                                        fontSize = 10.sp,
+                                        color = palette.accent,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Text(
-                                    text = if (showVirtue) "Hide ▲" else "Read ▼",
-                                    fontSize = 10.sp,
-                                    color = palette.accent,
-                                    fontWeight = FontWeight.Bold
-                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = palette.primaryContainer.copy(alpha = 0.85f),
+                                    border = sacredGlassStroke(palette),
+                                    modifier = Modifier
+                                        .clickable {
+                                            showReflectDialog = true
+                                            viewModel.reflectOnDhikr(
+                                                title = currentItem.transliteration,
+                                                arabic = currentItem.arabicText,
+                                                translation = currentItem.englishTranslation,
+                                                reference = currentItem.reference
+                                            )
+                                        }
+                                        .testTag("athkar_reflect_btn")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = "Meaning and Tafakkur",
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = "Tafakkur",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = headingColor
+                                        )
+                                    }
+                                }
                             }
 
                             if (showVirtue) {

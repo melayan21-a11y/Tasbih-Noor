@@ -81,7 +81,12 @@ import com.example.ui.components.BeadCraftPreview
 import com.example.ui.components.BeadDesign
 import com.example.ui.components.BeadMaterial
 import com.example.ui.components.BeadTension
+import com.example.ui.components.SacredGlassCard
+import com.example.ui.components.SanctuaryAtmosphericBackdrop
+import com.example.ui.components.SanctuaryScreenHeader
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.EditorialSerifFontFamily
 import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
 import com.example.util.HapticIntensity
@@ -158,53 +163,37 @@ fun SettingsScreen(
         )
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-    ) {
-        Image(
-            painter = painterResource(id = palette.backgroundRes),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = if (palette.isDark) 0.24f else 0.16f
+    Box(modifier = modifier.fillMaxSize()) {
+        SanctuaryAtmosphericBackdrop(
+            palette = palette,
+            artAlpha = if (palette.isDark) 0.25f else 0.17f
         )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 80.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header
             item {
-                Column {
-                    Text(
-                        text = "Sanctuary & Settings",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cardHeadingColor
-                    )
-                    Text(
-                        text = "Choose your sanctuary atmosphere, prayer bead craft, sounds, and daily reminders",
-                        fontSize = 13.sp,
-                        color = palette.textSecondary
-                    )
-                }
+                SanctuaryScreenHeader(
+                    title = "Sanctuary & Settings",
+                    subtitle = "Themes, 3D bead craft, 99 Names daily reminder & backup",
+                    palette = palette,
+                    badgeText = palette.title
+                )
             }
 
             // Sanctuary Color Themes & Architectural Atmosphere Gallery Card
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("sanctuary_theme_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("sanctuary_theme_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -221,7 +210,8 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Sanctuary App Themes",
-                                    fontSize = 16.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = cardHeadingColor
                                 )
@@ -263,14 +253,12 @@ fun SettingsScreen(
 
             // Bead Material & Islamic Bead Craft Section
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("bead_material_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("bead_material_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -286,7 +274,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Prayer Bead Stone & Material",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -359,7 +348,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Islamic Bead Design & Engraving",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -436,14 +426,12 @@ fun SettingsScreen(
 
             // Daily Reminder Notifications Section
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("reminders_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("reminders_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -459,7 +447,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Daily Reminder Notifications",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -468,7 +457,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Receive gentle alerts to maintain your daily morning, evening, and nighttime adhkar routines.",
+                            text = "Receive daily alerts for the 99 Names Name of the Day, morning, evening, and sleep adhkar.",
                             fontSize = 12.sp,
                             color = palette.textSecondary
                         )
@@ -539,14 +528,12 @@ fun SettingsScreen(
 
             // Bead String Tension & Sensitivity Section
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("tension_sensitivity_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("tension_sensitivity_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -562,7 +549,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "String Tension & Drag Sensitivity",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -679,14 +667,12 @@ fun SettingsScreen(
 
             // Sound & Haptic Feedback Section
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("sound_haptic_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("sound_haptic_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -702,7 +688,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Bead Tap Acoustic Sound",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -753,7 +740,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Haptic Vibration Response",
-                                fontSize = 16.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = cardHeadingColor
                             )
@@ -865,14 +853,12 @@ fun SettingsScreen(
 
             // Keep Screen Awake During Dhikr Card
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("keep_awake_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("keep_awake_card")
                 ) {
                     Row(
                         modifier = Modifier
@@ -894,7 +880,8 @@ fun SettingsScreen(
                             Column {
                                 Text(
                                     text = "Keep Screen Awake",
-                                    fontSize = 15.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = cardHeadingColor
                                 )
@@ -921,14 +908,12 @@ fun SettingsScreen(
 
             // Data Backup & Export Section
             item {
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("backup_export_card"),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+                        .testTag("backup_export_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -948,7 +933,8 @@ fun SettingsScreen(
                             Column {
                                 Text(
                                     text = "Data Backup & Export",
-                                    fontSize = 16.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = cardHeadingColor
                                 )
@@ -1150,7 +1136,8 @@ private fun SanctuaryThemePreviewCard(
         ) {
             Text(
                 text = style.title,
-                fontSize = 13.sp,
+                fontFamily = EditorialSerifFontFamily,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (style.isDark) style.accentLight else style.textPrimary,
                 maxLines = 1,

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,24 +30,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,37 +58,38 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.data.model.AthkarRepository
-import com.example.data.model.DhikrItem
-import com.example.data.model.DhikrPlaylist
-import com.example.data.model.DhikrPlaylistStep
-import com.example.ui.theme.ArabicCalligraphyFontFamily
-import com.example.ui.theme.DayEmeraldDeep
-import com.example.ui.theme.DayGoldAccent
-import com.example.ui.theme.EmeraldDeep
-import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.GoldLight
 import com.example.data.model.AthkarType
+import com.example.data.model.DhikrItem
+import com.example.data.model.DhikrPlaylistStep
+import com.example.ui.components.AiPlaylistBuilderDialog
+import com.example.ui.components.PhotoScanDhikrDialog
+import com.example.ui.components.SacredGlassCard
+import com.example.ui.components.SanctuaryAtmosphericBackdrop
+import com.example.ui.components.SanctuaryScreenHeader
+import com.example.ui.components.TafakkurReflectionDialog
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.ArabicCalligraphyFontFamily
+import com.example.ui.theme.EditorialSerifFontFamily
 import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun DhikrLibraryScreen(
@@ -95,6 +103,10 @@ fun DhikrLibraryScreen(
     val allPlaylists by viewModel.allPlaylists.collectAsState()
     val activePlaylist by viewModel.activePlaylist.collectAsState()
     val selectedDhikr by viewModel.selectedDhikr.collectAsState()
+    val playlistGenState by viewModel.playlistGeneratorState.collectAsState()
+    val scanDhikrState by viewModel.scanDhikrState.collectAsState()
+    val reflectionState by viewModel.reflectionState.collectAsState()
+
     val isNightMode = palette.isDark
     val headingColor = if (isNightMode) palette.accentLight else palette.textPrimary
 
@@ -102,6 +114,18 @@ fun DhikrLibraryScreen(
     var selectedCategory by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var showAiPlaylistDialog by remember { mutableStateOf(false) }
+    var showPhotoScanDialog by remember { mutableStateOf(false) }
+    var reflectedItem by remember { mutableStateOf<DhikrItem?>(null) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            showPhotoScanDialog = true
+            viewModel.scanDhikrFromUri(uri)
+        }
+    }
 
     val categories = listOf("All", "After Salah", "Daily", "Forgiveness", "Quranic", "Custom")
 
@@ -118,238 +142,257 @@ fun DhikrLibraryScreen(
             true
         } else {
             item.transliteration.contains(searchQuery, ignoreCase = true) ||
-            item.englishTranslation.contains(searchQuery, ignoreCase = true) ||
-            item.arabicText.contains(searchQuery)
+                item.englishTranslation.contains(searchQuery, ignoreCase = true) ||
+                item.arabicText.contains(searchQuery)
         }
 
         matchesCategory && matchesSearch
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-    ) {
-        Image(
-            painter = painterResource(id = palette.backgroundRes),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = if (isNightMode) 0.25f else 0.17f
-        )
+    Box(modifier = modifier.fillMaxSize()) {
+        SanctuaryAtmosphericBackdrop(palette = palette)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Screen Header
+            // 1. Clean Dedicated Adhkar Header
             item {
-                Column(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
-                    Text(
-                        text = "Adhkar & Prayers Library",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headingColor
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Select any prayer to recite on the beads with target guidance",
-                        fontSize = 13.sp,
-                        color = palette.textSecondary
-                    )
+                SanctuaryScreenHeader(
+                    title = "Adhkar Sanctuary",
+                    subtitle = "Sunnah protection booklets, guided bead chains & AI reflections",
+                    palette = palette,
+                    badgeText = "Gemini AI"
+                )
+            }
+
+            // 2. Illuminated Sunnah Booklets Trio (Morning, Evening, Sleep)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AdhkarBookletTile(
+                            title = "Morning",
+                            arabicTitle = "أَذْكَارُ الصَّبَاحِ",
+                            duaCount = AthkarRepository.morningAthkar.size,
+                            icon = Icons.Default.WbTwilight,
+                            palette = palette,
+                            emphasized = true,
+                            onClick = { onOpenAthkarReader(AthkarType.MORNING) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("morning_adhkar_booklet_card")
+                        )
+                        AdhkarBookletTile(
+                            title = "Evening",
+                            arabicTitle = "أَذْكَارُ الْمَسَاءِ",
+                            duaCount = AthkarRepository.eveningAthkar.size,
+                            icon = Icons.Default.NightsStay,
+                            palette = palette,
+                            emphasized = false,
+                            onClick = { onOpenAthkarReader(AthkarType.EVENING) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("evening_adhkar_booklet_card")
+                        )
+                    }
+
+                    // Sleep Adhkar Wide Sanctuary Booklet
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 20.dp,
+                        onClick = { onOpenAthkarReader(AthkarType.SLEEP) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sleep_adhkar_booklet_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = palette.primaryContainer,
+                                    border = sacredGlassStroke(palette, emphasized = true),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Bedtime,
+                                            contentDescription = "Sleep Adhkar",
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Sleep Adhkar",
+                                            fontFamily = EditorialSerifFontFamily,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = headingColor
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "أَذْكَارُ النَّوْمِ",
+                                            fontFamily = ArabicCalligraphyFontFamily,
+                                            fontSize = 16.sp,
+                                            color = if (isNightMode) palette.textPrimary else palette.accent
+                                        )
+                                    }
+                                    Text(
+                                        text = "Ayat al-Kursi, Three Quls & Tasbih Fatimah",
+                                        fontSize = 11.5.sp,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = palette.primaryContainer
+                            ) {
+                                Text(
+                                    text = "${AthkarRepository.sleepAthkar.size} Duas",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headingColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // 2. Featured Daily Booklets (Morning & Evening Athkar with Full Duas & Counter)
+            // 3. Gemini 4 Hydrogen AI Studio (Moment Builder + Photo-to-Dhikr)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Morning Adhkar Card
-                    Card(
-                        onClick = { onOpenAthkarReader(AthkarType.MORNING) },
+                    SacredGlassCard(
+                        palette = palette,
+                        emphasized = true,
+                        cornerRadius = 18.dp,
+                        onClick = { showAiPlaylistDialog = true },
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("morning_adhkar_booklet_card"),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = palette.surface.copy(alpha = 0.94f)
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            palette.accent.copy(alpha = 0.55f)
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = "🌅", fontSize = 18.sp)
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = palette.primaryContainer
-                                ) {
-                                    Text(
-                                        text = "${AthkarRepository.morningAthkar.size} Duas",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = headingColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Morning Adhkar",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = headingColor
-                            )
-                            Text(
-                                text = "أَذْكَارُ الصَّبَاحِ",
-                                fontFamily = ArabicCalligraphyFontFamily,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                color = if (isNightMode) palette.textPrimary else palette.accent
-                            )
-                        }
-                    }
-
-                    // Evening Adhkar Card
-                    Card(
-                        onClick = { onOpenAthkarReader(AthkarType.EVENING) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("evening_adhkar_booklet_card"),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = palette.surface.copy(alpha = 0.94f)
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            palette.cardBorder
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = "🌇", fontSize = 18.sp)
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = palette.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = "${AthkarRepository.eveningAthkar.size} Duas",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = headingColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Evening Adhkar",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = headingColor
-                            )
-                            Text(
-                                text = "أَذْكَارُ الْمَسَاءِ",
-                                fontFamily = ArabicCalligraphyFontFamily,
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                color = if (isNightMode) palette.textPrimary else palette.accent
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2B. Sleep Adhkar Booklet Card (Sunnah Before Sleep)
-            item {
-                Card(
-                    onClick = { onOpenAthkarReader(AthkarType.SLEEP) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("sleep_adhkar_booklet_card"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = palette.surface.copy(alpha = 0.94f)
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        palette.accent.copy(alpha = 0.45f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .testTag("ai_playlist_builder_btn")
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "🌙", fontSize = 22.sp)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Sleep Adhkar",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = headingColor
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "أَذْكَارُ النَّوْمِ",
-                                        fontFamily = ArabicCalligraphyFontFamily,
-                                        fontSize = 14.sp,
-                                        color = if (isNightMode) palette.textPrimary else palette.accent
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.accent.copy(alpha = 0.16f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Psychology,
+                                        contentDescription = "Dhikr for This Moment",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
                                 Text(
-                                    text = "Bedtime protection, Three Quls & Tasbih Fatimah",
-                                    fontSize = 11.sp,
+                                    text = "Moment Builder",
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headingColor
+                                )
+                                Text(
+                                    text = "AI Playlist by Mood",
+                                    fontSize = 10.5.sp,
                                     color = palette.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+                    }
 
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = palette.primaryContainer
-                        ) {
-                            Text(
-                                text = "${AthkarRepository.sleepAthkar.size} Duas",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = headingColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        onClick = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("photo_scan_dhikr_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.accent.copy(alpha = 0.14f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.CameraAlt,
+                                        contentDescription = "Scan Dua Photo",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Photo to Dhikr",
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = headingColor
+                                )
+                                Text(
+                                    text = "Scan Book / Plaque",
+                                    fontSize = 10.5.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 3. Chained After-Salah Tasbih Set (33-33-33-1 Set)
+            // 4. After-Salah Prophetic Chain (33-33-33-1 Bead Timeline)
             item {
                 val isSalahSetMode by viewModel.isSalahSetMode.collectAsState()
                 val salahSetStage by viewModel.salahSetStage.collectAsState()
 
-                Card(
+                SacredGlassCard(
+                    palette = palette,
+                    emphasized = isSalahSetMode,
+                    cornerRadius = 22.dp,
                     onClick = {
                         viewModel.startSalahSetMode()
                         val subhanAllah = allDhikrs.find { it.id == 1L || it.transliteration.contains("SubhanAllah", ignoreCase = true) } ?: allDhikrs.firstOrNull()
@@ -359,15 +402,7 @@ fun DhikrLibraryScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("salah_set_library_card"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSalahSetMode) palette.primaryContainer else palette.surface.copy(alpha = 0.94f)
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        if (isSalahSetMode) 2.dp else 1.dp,
-                        if (isSalahSetMode) palette.accent else palette.cardBorder
-                    )
+                        .testTag("salah_set_library_card")
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -376,12 +411,26 @@ fun DhikrLibraryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "🕌", fontSize = 20.sp)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = palette.primaryContainer,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Layers,
+                                            contentDescription = null,
+                                            tint = palette.accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         text = "After-Salah Tasbih Set",
-                                        fontSize = 15.sp,
+                                        fontFamily = EditorialSerifFontFamily,
+                                        fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = headingColor
                                     )
@@ -393,7 +442,7 @@ fun DhikrLibraryScreen(
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = if (isSalahSetMode) palette.accent else palette.surfaceVariant
                             ) {
                                 Text(
@@ -408,38 +457,53 @@ fun DhikrLibraryScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "33 SubhanAllah",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSalahSetMode && salahSetStage.stepIndex == 1) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSalahSetMode && salahSetStage.stepIndex == 1) headingColor else palette.textPrimary.copy(alpha = 0.85f)
-                            )
-                            Text(text = "➔", fontSize = 11.sp, color = palette.accent)
-                            Text(
-                                text = "33 Alhamdulillah",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSalahSetMode && salahSetStage.stepIndex == 2) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSalahSetMode && salahSetStage.stepIndex == 2) headingColor else palette.textPrimary.copy(alpha = 0.85f)
-                            )
-                            Text(text = "➔", fontSize = 11.sp, color = palette.accent)
-                            Text(
-                                text = "33 Allahu Akbar",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSalahSetMode && salahSetStage.stepIndex == 3) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSalahSetMode && salahSetStage.stepIndex == 3) headingColor else palette.textPrimary.copy(alpha = 0.85f)
-                            )
-                            Text(text = "➔", fontSize = 11.sp, color = palette.accent)
-                            Text(
-                                text = "1 Seal",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSalahSetMode && salahSetStage.stepIndex == 4) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSalahSetMode && salahSetStage.stepIndex == 4) headingColor else palette.textPrimary.copy(alpha = 0.85f)
-                            )
+                        // Connected Bead Chain Timeline
+                        val chainLabels = listOf(
+                            "33 SubhanAllah",
+                            "33 Alhamdulillah",
+                            "33 Allahu Akbar",
+                            "1 Seal"
+                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .padding(horizontal = 24.dp)
+                            ) {
+                                val y = size.height / 2f
+                                drawLine(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(palette.accent.copy(alpha = 0.55f), palette.accentLight.copy(alpha = 0.7f))
+                                    ),
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 1.4.dp.toPx()
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                chainLabels.forEachIndexed { idx, label ->
+                                    val activeStep = isSalahSetMode && salahSetStage.stepIndex == idx + 1
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (activeStep) palette.accent else palette.surface,
+                                            border = sacredGlassStroke(palette, emphasized = activeStep),
+                                            modifier = Modifier.size(10.dp)
+                                        ) {}
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (activeStep) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (activeStep) palette.accent else palette.textSecondary
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -456,14 +520,14 @@ fun DhikrLibraryScreen(
                                 containerColor = if (isSalahSetMode) palette.accent else palette.primaryContainer,
                                 contentColor = if (isSalahSetMode) palette.onPrimaryColor else headingColor
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(38.dp)
                                 .testTag("start_salah_set_library_button")
                         ) {
                             Text(
-                                text = if (isSalahSetMode) "Continue Chained Recitation on Beads ➔" else "Start Chained After-Salah Set (100) ➔",
+                                text = if (isSalahSetMode) "Continue Chained Recitation on Beads" else "Start Chained After-Salah Set (100)",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -472,7 +536,7 @@ fun DhikrLibraryScreen(
                 }
             }
 
-            // 3B. Guided Dhikr Playlists Shelf (Custom + Curated)
+            // 5. Guided Dhikr Playlists Shelf
             item {
                 Column(
                     modifier = Modifier
@@ -494,7 +558,8 @@ fun DhikrLibraryScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Guided Dhikr Playlists",
-                                fontSize = 15.sp,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
@@ -503,7 +568,7 @@ fun DhikrLibraryScreen(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = palette.primaryContainer,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                            border = sacredGlassStroke(palette, emphasized = true),
                             modifier = Modifier
                                 .clickable { showCreatePlaylistDialog = true }
                                 .testTag("create_playlist_btn")
@@ -532,26 +597,19 @@ fun DhikrLibraryScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val otherPlaylists = allPlaylists.filter { it.id != 1L }
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(otherPlaylists, key = { it.id }) { playlist ->
                             val isRunning = activePlaylist?.id == playlist.id
                             val steps = remember(playlist.stepsJson) { playlist.steps() }
-                            Card(
+                            SacredGlassCard(
+                                palette = palette,
+                                emphasized = isRunning,
+                                cornerRadius = 18.dp,
                                 onClick = {
                                     viewModel.startPlaylist(playlist)
                                     val first = allDhikrs.find { it.id == steps.firstOrNull()?.dhikrId } ?: allDhikrs.firstOrNull()
                                     if (first != null) onDhikrSelected(first)
                                 },
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isRunning) palette.primaryContainer else palette.surface.copy(alpha = 0.94f)
-                                ),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (isRunning) 2.dp else 1.dp,
-                                    if (isRunning) palette.accent else palette.cardBorder
-                                ),
                                 modifier = Modifier
                                     .width(228.dp)
                                     .testTag("playlist_card_${playlist.id}")
@@ -592,14 +650,15 @@ fun DhikrLibraryScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = playlist.name,
-                                        fontSize = 14.sp,
+                                        fontFamily = EditorialSerifFontFamily,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = headingColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = steps.joinToString(" -> ") { "${it.targetCount}× ${it.transliteration.substringBefore(" ")}" },
+                                        text = steps.joinToString(" • ") { "${it.targetCount}× ${it.transliteration.substringBefore(" ")}" },
                                         fontSize = 11.sp,
                                         color = palette.textSecondary,
                                         maxLines = 2,
@@ -607,9 +666,7 @@ fun DhikrLibraryScreen(
                                     )
 
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
                                             contentDescription = null,
@@ -631,7 +688,7 @@ fun DhikrLibraryScreen(
                 }
             }
 
-            // 4. Search Bar
+            // 6. Search Bar
             item {
                 OutlinedTextField(
                     value = searchQuery,
@@ -648,7 +705,7 @@ fun DhikrLibraryScreen(
                 )
             }
 
-            // 5. Category Filter Chips
+            // 7. Category Filter Chips
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -670,7 +727,7 @@ fun DhikrLibraryScreen(
                 }
             }
 
-            // 6. Section Header
+            // 8. Section Header
             item {
                 Row(
                     modifier = Modifier
@@ -681,7 +738,8 @@ fun DhikrLibraryScreen(
                 ) {
                     Text(
                         text = if (selectedCategory == "All") "All Supplications" else "$selectedCategory Prayers",
-                        fontSize = 14.sp,
+                        fontFamily = EditorialSerifFontFamily,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         color = headingColor
                     )
@@ -693,7 +751,7 @@ fun DhikrLibraryScreen(
                 }
             }
 
-            // 7. Individual Dhikr Items
+            // 9. Individual Dhikr Items
             items(filteredList, key = { it.id }) { item ->
                 val isCurrentlyActive = (selectedDhikr?.id == item.id) || (selectedDhikr == null && item == allDhikrs.firstOrNull())
                 DhikrCard(
@@ -704,6 +762,15 @@ fun DhikrLibraryScreen(
                         viewModel.selectDhikr(item)
                         onDhikrSelected(item)
                     },
+                    onReflect = {
+                        reflectedItem = item
+                        viewModel.reflectOnDhikr(
+                            title = item.transliteration,
+                            arabic = item.arabicText,
+                            translation = item.englishTranslation,
+                            reference = item.reference
+                        )
+                    },
                     onDelete = if (item.isCustom) {
                         { viewModel.deleteDhikr(item) }
                     } else null
@@ -711,7 +778,7 @@ fun DhikrLibraryScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(72.dp))
+                Spacer(modifier = Modifier.height(84.dp))
             }
         }
 
@@ -722,7 +789,7 @@ fun DhikrLibraryScreen(
             contentColor = palette.onPrimaryColor,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(20.dp)
+                .padding(end = 20.dp, bottom = 84.dp)
                 .testTag("add_custom_dhikr_fab")
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = "Add Custom Dhikr")
@@ -748,6 +815,141 @@ fun DhikrLibraryScreen(
                 }
             )
         }
+
+        if (showAiPlaylistDialog) {
+            AiPlaylistBuilderDialog(
+                state = playlistGenState,
+                palette = palette,
+                onGenerate = { intention -> viewModel.generateGuidedPlaylist(intention) },
+                onLaunch = { draft, save ->
+                    viewModel.launchGeneratedPlaylist(draft, saveToLibrary = save)
+                    viewModel.clearPlaylistGeneratorState()
+                    showAiPlaylistDialog = false
+                    allDhikrs.firstOrNull()?.let(onDhikrSelected)
+                },
+                onDismiss = {
+                    viewModel.clearPlaylistGeneratorState()
+                    showAiPlaylistDialog = false
+                }
+            )
+        }
+
+        if (showPhotoScanDialog) {
+            PhotoScanDhikrDialog(
+                state = scanDhikrState,
+                palette = palette,
+                onPickAnotherPhoto = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onSave = { draft, reciteNow ->
+                    viewModel.saveScannedDhikr(draft, startReciting = reciteNow)
+                    viewModel.clearScanDhikrState()
+                    showPhotoScanDialog = false
+                    if (reciteNow) {
+                        allDhikrs.firstOrNull()?.let(onDhikrSelected)
+                    }
+                },
+                onDismiss = {
+                    viewModel.clearScanDhikrState()
+                    showPhotoScanDialog = false
+                }
+            )
+        }
+
+        reflectedItem?.let { currentReflected ->
+            TafakkurReflectionDialog(
+                title = currentReflected.transliteration,
+                arabic = currentReflected.arabicText,
+                reflectionState = reflectionState,
+                palette = palette,
+                onRetry = {
+                    viewModel.reflectOnDhikr(
+                        title = currentReflected.transliteration,
+                        arabic = currentReflected.arabicText,
+                        translation = currentReflected.englishTranslation,
+                        reference = currentReflected.reference
+                    )
+                },
+                onDismiss = {
+                    viewModel.clearReflection()
+                    reflectedItem = null
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdhkarBookletTile(
+    title: String,
+    arabicTitle: String,
+    duaCount: Int,
+    icon: ImageVector,
+    palette: AppThemeStyle,
+    emphasized: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val headingColor = if (palette.isDark) palette.accentLight else palette.textPrimary
+    SacredGlassCard(
+        palette = palette,
+        emphasized = emphasized,
+        cornerRadius = 20.dp,
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(13.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = palette.primaryContainer,
+                    border = sacredGlassStroke(palette, emphasized = emphasized),
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = "$title Adhkar",
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = palette.surfaceVariant.copy(alpha = 0.85f)
+                ) {
+                    Text(
+                        text = "$duaCount Duas",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = headingColor,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "$title Adhkar",
+                fontFamily = EditorialSerifFontFamily,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = headingColor
+            )
+            Text(
+                text = arabicTitle,
+                fontFamily = ArabicCalligraphyFontFamily,
+                fontSize = 16.sp,
+                lineHeight = 23.sp,
+                color = if (palette.isDark) palette.textPrimary else palette.accent
+            )
+        }
     }
 }
 
@@ -757,19 +959,14 @@ private fun DhikrCard(
     isActive: Boolean,
     palette: AppThemeStyle,
     onSelect: () -> Unit,
+    onReflect: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
     val headingColor = if (palette.isDark) palette.accentLight else palette.textPrimary
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive) palette.primaryContainer.copy(alpha = if (palette.isDark) 0.94f else 0.72f) else palette.surface.copy(alpha = 0.94f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            if (isActive) 2.dp else 1.dp,
-            if (isActive) palette.accent else palette.cardBorder
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 4.dp else 1.dp),
+    SacredGlassCard(
+        palette = palette,
+        emphasized = isActive,
+        cornerRadius = 20.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dhikr_item_${item.id}")
@@ -791,33 +988,62 @@ private fun DhikrCard(
                     ) {
                         Text(
                             text = item.category,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (palette.isDark) palette.accentLight else palette.accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
-
                     Spacer(modifier = Modifier.width(6.dp))
-
                     Text(
-                        text = "Target: ${item.defaultTarget}",
+                        text = "${item.defaultTarget}× Target",
                         fontSize = 11.sp,
                         color = palette.textSecondary
                     )
                 }
 
-                if (onDelete != null) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = palette.surfaceVariant.copy(alpha = 0.75f),
+                        border = sacredGlassStroke(palette),
+                        modifier = Modifier
+                            .clickable(onClick = onReflect)
+                            .testTag("reflect_dhikr_btn_${item.id}")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete custom dhikr",
-                            tint = Color(0xFFE57373),
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = "Meaning & Tafakkur",
+                                tint = palette.accent,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Reflect",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = headingColor
+                            )
+                        }
+                    }
+
+                    if (onDelete != null) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete custom dhikr",
+                                tint = Color(0xFFE57373),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -827,8 +1053,7 @@ private fun DhikrCard(
             Text(
                 text = item.arabicText,
                 fontFamily = ArabicCalligraphyFontFamily,
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Normal,
+                fontSize = 24.sp,
                 lineHeight = 36.sp,
                 color = headingColor,
                 textAlign = TextAlign.Right,
@@ -839,8 +1064,9 @@ private fun DhikrCard(
 
             Text(
                 text = item.transliteration,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = EditorialSerifFontFamily,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
                 color = palette.textPrimary
             )
 
@@ -853,14 +1079,14 @@ private fun DhikrCard(
             if (item.virtues.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = palette.surfaceVariant.copy(alpha = 0.72f)
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.surfaceVariant.copy(alpha = 0.65f)
                 ) {
                     Text(
-                        text = "✨ ${item.virtues}",
+                        text = item.virtues,
                         fontSize = 11.sp,
                         color = if (palette.isDark) palette.accentLight else palette.textPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -918,7 +1144,6 @@ private fun AddCustomDhikrDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 OutlinedTextField(
                     value = transliteration,
                     onValueChange = { transliteration = it },
@@ -927,7 +1152,6 @@ private fun AddCustomDhikrDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 OutlinedTextField(
                     value = translation,
                     onValueChange = { translation = it },
@@ -936,7 +1160,6 @@ private fun AddCustomDhikrDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 OutlinedTextField(
                     value = targetText,
                     onValueChange = { targetText = it.filter { char -> char.isDigit() } },
@@ -1093,11 +1316,7 @@ private fun CreatePlaylistDialog(
                 }
 
                 HorizontalDivider()
-                Text(
-                    text = "Add Dhikr Step:",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Text("Add Dhikr Step:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 availableDhikrs.forEach { dhikr ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),

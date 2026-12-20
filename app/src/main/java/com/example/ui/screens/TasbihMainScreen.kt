@@ -13,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,14 +22,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,10 +58,6 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -66,9 +66,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,8 +76,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,14 +93,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.AthkarType
 import com.example.ui.components.BeadCraftPreview
 import com.example.ui.components.BeadDesign
 import com.example.ui.components.BeadMaterial
 import com.example.ui.components.BeadTension
 import com.example.ui.components.DraggablePrayerBeads
+import com.example.ui.components.NameOfTheDaySheet
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.ArabicCalligraphyFontFamily
+import com.example.ui.theme.EditorialSerifFontFamily
 import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
 import com.example.util.HapticIntensity
@@ -107,40 +113,15 @@ import com.example.util.SoundEffectType
 import kotlin.math.abs
 
 private enum class SpiritualDayPhase(
-    val label: String,
     val icon: ImageVector,
     val athkarType: AthkarType,
-    val athkarLabel: String,
+    val athkarShortLabel: String,
     val dayOverlayTop: Color
 ) {
-    DAWN_MORNING(
-        label = "Morning Noor",
-        icon = Icons.Default.WbTwilight,
-        athkarType = AthkarType.MORNING,
-        athkarLabel = "Morning Adhkar",
-        dayOverlayTop = Color(0xFFFFF8E8)
-    ),
-    MIDDAY_DUHA(
-        label = "Midday Light",
-        icon = Icons.Default.WbSunny,
-        athkarType = AthkarType.MORNING,
-        athkarLabel = "Morning Adhkar",
-        dayOverlayTop = Color(0xFFFAF7F0)
-    ),
-    AFTERNOON_EVENING(
-        label = "Evening Noor",
-        icon = Icons.Default.NightsStay,
-        athkarType = AthkarType.EVENING,
-        athkarLabel = "Evening Adhkar",
-        dayOverlayTop = Color(0xFFFBF3E6)
-    ),
-    NIGHT_TRANQUILITY(
-        label = "Night Calm",
-        icon = Icons.Default.Bedtime,
-        athkarType = AthkarType.SLEEP,
-        athkarLabel = "Sleep Adhkar",
-        dayOverlayTop = Color(0xFFF6F4EE)
-    );
+    DAWN_MORNING(Icons.Default.WbTwilight, AthkarType.MORNING, "Morning", Color(0xFFFFF8E8)),
+    MIDDAY_DUHA(Icons.Default.WbSunny, AthkarType.MORNING, "Morning", Color(0xFFFAF7F0)),
+    AFTERNOON_EVENING(Icons.Default.NightsStay, AthkarType.EVENING, "Evening", Color(0xFFFBF3E6)),
+    NIGHT_TRANQUILITY(Icons.Default.Bedtime, AthkarType.SLEEP, "Sleep", Color(0xFFF6F4EE));
 
     companion object {
         fun fromHour(hour: Int): SpiritualDayPhase = when (hour) {
@@ -152,25 +133,17 @@ private enum class SpiritualDayPhase(
     }
 }
 
-private fun glassStroke(palette: AppThemeStyle, emphasized: Boolean = false): BorderStroke {
-    val topAlpha = if (emphasized) 0.72f else if (palette.isDark) 0.44f else 0.58f
-    val bottomAlpha = if (emphasized) 0.28f else 0.14f
-    return BorderStroke(
-        width = if (emphasized) 1.25.dp else 1.dp,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                palette.accentLight.copy(alpha = topAlpha),
-                palette.cardBorder.copy(alpha = bottomAlpha)
-            )
-        )
-    )
-}
+private fun glassStroke(palette: AppThemeStyle, emphasized: Boolean = false): BorderStroke =
+    sacredGlassStroke(palette, emphasized)
 
 @Composable
 fun TasbihMainScreen(
     viewModel: TasbihViewModel,
     onNavigateToLibrary: () -> Unit,
+    onNavigateToNames: () -> Unit = {},
     onOpenAthkarReader: (AthkarType) -> Unit = {},
+    openDailyNameOnLaunch: Boolean = false,
+    onDailyNameLaunchHandled: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedDhikr by viewModel.selectedDhikr.collectAsState()
@@ -223,7 +196,7 @@ fun TasbihMainScreen(
     )
 
     val focusVeilAlpha by animateFloatAsState(
-        targetValue = if (isFocusMode) 0.62f else 0f,
+        targetValue = if (isFocusMode) 0.64f else 0f,
         animationSpec = tween(durationMillis = 320),
         label = "focus_veil_alpha"
     )
@@ -238,6 +211,20 @@ fun TasbihMainScreen(
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
     var showBeadStudioSheet by remember { mutableStateOf(false) }
 
+    val nameOfTheDay by viewModel.nameOfTheDay.collectAsState()
+    val inspectedAllahName by viewModel.inspectedAllahName.collectAsState()
+    val nameCompanionState by viewModel.nameCompanionState.collectAsState()
+    val learnedNames by viewModel.learnedAllahNames.collectAsState()
+    var showNameOfDaySheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openDailyNameOnLaunch) {
+        if (openDailyNameOnLaunch) {
+            viewModel.inspectAllahName(nameOfTheDay)
+            showNameOfDaySheet = true
+            onDailyNameLaunchHandled()
+        }
+    }
+
     val currentHour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     val dayPhase = remember(currentHour) { SpiritualDayPhase.fromHour(currentHour) }
 
@@ -249,6 +236,51 @@ fun TasbihMainScreen(
                 viewModel.setDailyGoalTarget(newGoal)
                 showGoalDialog = false
             }
+        )
+    }
+
+    if (showNameOfDaySheet) {
+        NameOfTheDaySheet(
+            name = inspectedAllahName,
+            isTodayDailyName = inspectedAllahName.number == nameOfTheDay.number,
+            companionState = nameCompanionState,
+            palette = palette,
+            onRequestAiReflection = {
+                viewModel.loadDailyNameCompanion(inspectedAllahName, forceRefresh = true)
+            },
+            onReciteOnBeads = { arabic, translit, meaning, count ->
+                viewModel.reciteAllahNameOnBeads(
+                    name = inspectedAllahName,
+                    customArabic = arabic,
+                    customTranslit = translit,
+                    customMeaning = meaning,
+                    customCount = count
+                )
+                showNameOfDaySheet = false
+            },
+            onReciteDuaOnBeads = { arabic, translit, meaning, source, count ->
+                viewModel.reciteAllahNameDuaOnBeads(
+                    name = inspectedAllahName,
+                    customArabic = arabic,
+                    customTranslit = translit,
+                    customMeaning = meaning,
+                    customSource = source,
+                    customCount = count
+                )
+                showNameOfDaySheet = false
+            },
+            onOpenExplorer = {
+                showNameOfDaySheet = false
+                onNavigateToNames()
+            },
+            onResetToToday = {
+                viewModel.inspectAllahName(nameOfTheDay)
+            },
+            onDismiss = { showNameOfDaySheet = false },
+            isStudied = inspectedAllahName.number in learnedNames,
+            onToggleStudied = { viewModel.toggleAllahNameStudied(inspectedAllahName.number) },
+            showExplorerButton = true,
+            explorerButtonLabel = "Open 99 Names Sanctuary"
         )
     }
 
@@ -281,7 +313,7 @@ fun TasbihMainScreen(
     ) {
         val isCompactHeight = maxHeight < 500.dp
 
-        // Sanctuary Theme Artwork Background
+        // Sanctuary Theme Artwork + Atmospheric Vignette + Radiant Mihrab Spotlight behind Beads
         Image(
             painter = painterResource(id = palette.backgroundRes),
             contentDescription = "${palette.title} sanctuary background",
@@ -289,7 +321,6 @@ fun TasbihMainScreen(
             contentScale = ContentScale.Crop,
             alpha = palette.backgroundArtAlpha
         )
-        // Atmospheric spatial vignette + subtle radial center stage illumination
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -297,27 +328,27 @@ fun TasbihMainScreen(
                     Brush.verticalGradient(
                         colors = if (palette.isDark) {
                             listOf(
-                                palette.background.copy(alpha = 0.72f),
-                                palette.background.copy(alpha = 0.28f),
-                                palette.background.copy(alpha = 0.74f)
+                                palette.background.copy(alpha = 0.78f),
+                                palette.background.copy(alpha = 0.24f),
+                                palette.background.copy(alpha = 0.76f)
                             )
                         } else {
                             listOf(
-                                palette.background.copy(alpha = 0.74f),
-                                dayPhase.dayOverlayTop.copy(alpha = 0.34f),
-                                palette.surfaceVariant.copy(alpha = 0.72f)
+                                palette.background.copy(alpha = 0.76f),
+                                dayPhase.dayOverlayTop.copy(alpha = 0.30f),
+                                palette.surfaceVariant.copy(alpha = 0.74f)
                             )
                         }
                     )
                 )
         )
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val auraCenter = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.62f)
-            val auraRadius = size.width * 0.72f
+            val auraCenter = Offset(size.width * 0.5f, size.height * 0.62f)
+            val auraRadius = size.width * 0.78f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        palette.accent.copy(alpha = if (isNightMode) 0.14f else 0.08f),
+                        palette.accent.copy(alpha = if (isNightMode) 0.16f else 0.09f),
                         palette.secondaryAccent.copy(alpha = if (isNightMode) 0.06f else 0.03f),
                         Color.Transparent
                     ),
@@ -329,7 +360,6 @@ fun TasbihMainScreen(
             )
         }
 
-        // Dim Night Focus Mode serene translucent veil
         if (focusVeilAlpha > 0.01f) {
             Box(
                 modifier = Modifier
@@ -344,101 +374,137 @@ fun TasbihMainScreen(
                 .padding(horizontal = 14.dp, vertical = if (isCompactHeight) 2.dp else 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Sleek Glass Top Spatial HUD Bar
+            // 1. Single Airy Celestial Top HUD (Daily Ring, Name Jewel, Adhkar Orb, Focus & Day/Night)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 4.dp),
+                    .padding(top = 2.dp, bottom = if (isCompactHeight) 2.dp else 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Daily Goal Telemetry Pill
-                val goalDone = todayTotal >= dailyGoalTarget && dailyGoalTarget > 0
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = palette.surface.copy(alpha = if (isFocusMode) 0.56f else 0.68f),
-                    border = glassStroke(palette, emphasized = goalDone),
-                    modifier = Modifier
-                        .clickable { showGoalDialog = true }
-                        .testTag("today_count_badge")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier.size(22.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(
-                                    color = palette.cardBorder.copy(alpha = 0.48f),
-                                    startAngle = -90f,
-                                    sweepAngle = 360f,
-                                    useCenter = false,
-                                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                                drawArc(
-                                    color = palette.accent,
-                                    startAngle = -90f,
-                                    sweepAngle = dailyGoalSweep,
-                                    useCenter = false,
-                                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                            }
-                            if (goalDone) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Daily Goal Reached",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "$todayTotal",
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isNightMode) palette.accentLight else palette.textPrimary
-                        )
-                        Text(
-                            text = "/$dailyGoalTarget",
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            fontSize = 11.sp,
-                            color = palette.textSecondary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Dim Night Focus Glass Pill
+                    val goalDone = todayTotal >= dailyGoalTarget && dailyGoalTarget > 0
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isFocusMode) palette.accent else palette.surface.copy(alpha = 0.68f),
+                        shape = RoundedCornerShape(22.dp),
+                        color = palette.surface.copy(alpha = if (isFocusMode) 0.54f else 0.72f),
+                        border = glassStroke(palette, emphasized = goalDone),
+                        modifier = Modifier
+                            .clickable { showGoalDialog = true }
+                            .testTag("today_count_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 7.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    drawArc(
+                                        color = palette.cardBorder.copy(alpha = 0.45f),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = palette.accent,
+                                        startAngle = -90f,
+                                        sweepAngle = dailyGoalSweep,
+                                        useCenter = false,
+                                        style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+                                if (goalDone) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Daily Goal Reached",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "$todayTotal",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isNightMode) palette.accentLight else palette.textPrimary
+                            )
+                            Text(
+                                text = "/$dailyGoalTarget",
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 10.sp,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
+
+                    // Compact Jewel Pill for Name of the Day (tapping opens Name lesson sheet)
+                    AnimatedVisibility(visible = !isFocusMode) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = palette.primaryContainer.copy(alpha = if (isNightMode) 0.72f else 0.80f),
+                            border = glassStroke(palette, emphasized = true),
+                            modifier = Modifier
+                                .clickable {
+                                    viewModel.inspectAllahName(nameOfTheDay)
+                                    showNameOfDaySheet = true
+                                }
+                                .testTag("daily_name_shortcut")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "Name of the Day",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = nameOfTheDay.transliteration,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isNightMode) palette.accentLight else palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Focus Mode Toggle
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isFocusMode) palette.accent else palette.surface.copy(alpha = 0.72f),
                         border = glassStroke(palette, emphasized = isFocusMode),
                         modifier = Modifier
                             .clickable { viewModel.setFocusMode(!isFocusMode) }
                             .testTag("focus_mode_toggle")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = if (isFocusMode) Icons.Default.Visibility else Icons.Default.NightsStay,
-                                contentDescription = if (isFocusMode) "Exit Night Focus" else "Dim Night Focus",
+                                contentDescription = if (isFocusMode) "Exit Focus" else "Focus Mode",
                                 tint = if (isFocusMode) palette.onPrimaryColor else palette.accent,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (isFocusMode) "Exit Focus" else "Focus",
+                                text = if (isFocusMode) "Exit" else "Focus",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isFocusMode) palette.onPrimaryColor else palette.textPrimary
@@ -446,178 +512,42 @@ fun TasbihMainScreen(
                         }
                     }
 
-                    // Quick Sanctuary Day/Night Switcher
+                    // Theme / Day-Night Quick Toggle
                     AnimatedVisibility(visible = !isFocusMode) {
-                        FilledTonalButton(
-                            onClick = { viewModel.setNightMode(!isNightMode) },
-                            shape = RoundedCornerShape(20.dp),
-                            contentPadding = PaddingValues(
-                                horizontal = if (isCompactHeight) 10.dp else 12.dp,
-                                vertical = if (isCompactHeight) 3.dp else 6.dp
-                            ),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = if (isNightMode) palette.accent else palette.surface.copy(alpha = 0.78f),
-                                contentColor = if (isNightMode) palette.onPrimaryColor else palette.textPrimary
-                            ),
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (isNightMode) palette.accent else palette.surface.copy(alpha = 0.80f),
                             border = glassStroke(palette, emphasized = isNightMode),
                             modifier = Modifier
-                                .then(if (isCompactHeight) Modifier.heightIn(max = 34.dp) else Modifier)
+                                .clickable { viewModel.setNightMode(!isNightMode) }
                                 .testTag("night_mode_toggle")
                         ) {
-                            Icon(
-                                imageVector = if (isNightMode) Icons.Default.Bedtime else Icons.Default.LightMode,
-                                contentDescription = "Toggle Night Mode",
-                                modifier = Modifier.size(14.dp),
-                                tint = if (isNightMode) palette.onPrimaryColor else palette.accent
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = palette.title,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (isNightMode) palette.onPrimaryColor else palette.textPrimary
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (isNightMode) Icons.Default.Bedtime else Icons.Default.LightMode,
+                                    contentDescription = "Toggle Night Mode",
+                                    tint = if (isNightMode) palette.onPrimaryColor else palette.accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 2. Compact Spatial Quick Actions (Adhkar & After-Salah Set)
-            AnimatedVisibility(
-                visible = !isFocusMode,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = if (isCompactHeight) 1.dp else 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Time-Aware Daily Adhkar Pill
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.surface.copy(alpha = 0.64f),
-                        border = glassStroke(palette),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onOpenAthkarReader(dayPhase.athkarType) }
-                            .testTag("daily_athkar_shortcut")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 10.dp,
-                                vertical = if (isCompactHeight) 4.dp else 7.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Icon(
-                                    imageVector = dayPhase.icon,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = dayPhase.athkarLabel,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isNightMode) palette.accentLight else palette.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    // After-Salah Guided Set Pill
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSalahSetMode) {
-                            palette.accent
-                        } else {
-                            palette.surface.copy(alpha = 0.64f)
-                        },
-                        border = glassStroke(palette, emphasized = isSalahSetMode),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                if (isSalahSetMode) {
-                                    viewModel.exitSalahSetMode()
-                                } else {
-                                    viewModel.startSalahSetMode()
-                                }
-                            }
-                            .testTag("start_salah_set_pill")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = 10.dp,
-                                vertical = if (isCompactHeight) 4.dp else 7.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Layers,
-                                    contentDescription = null,
-                                    tint = if (isSalahSetMode) palette.onPrimaryColor else palette.accent,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSalahSetMode) "Set ${salahSetStage.stepIndex}/4" else "After-Salah",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSalahSetMode) {
-                                        palette.onPrimaryColor
-                                    } else {
-                                        if (isNightMode) palette.accentLight else palette.textPrimary
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Text(
-                                text = if (isInGuidedPlaylist) "Exit" else "33×3",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSalahSetMode) palette.onPrimaryColor else palette.accent,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3. Spatial Glassmorphic Dhikr Header Card
+            // 2. Frameless Illuminated Calligraphy Sanctuary Stage (No heavy card box!)
             var dhikrSwipeAccumulator by remember { mutableFloatStateOf(0f) }
-            Card(
-                onClick = {
-                    if (!isInGuidedPlaylist) {
-                        onNavigateToLibrary()
-                    }
-                },
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp)
+                    .clickable {
+                        if (!isInGuidedPlaylist) {
+                            onNavigateToLibrary()
+                        }
+                    }
                     .pointerInput(isInGuidedPlaylist) {
                         detectHorizontalDragGestures(
                             onDragStart = { dhikrSwipeAccumulator = 0f },
@@ -637,45 +567,67 @@ fun TasbihMainScreen(
                             }
                         )
                     }
-                    .testTag("current_dhikr_card"),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = palette.surface.copy(alpha = if (isFocusMode) 0.56f else 0.68f)
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = glassStroke(palette, emphasized = isFocusMode)
+                    .testTag("current_dhikr_card")
             ) {
+                // Delicate Arch Halo + Gold Hairline Frame behind Calligraphy
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val center = Offset(size.width * 0.5f, size.height * 0.52f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.accent.copy(alpha = if (isNightMode) 0.14f else 0.09f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.width * 0.48f
+                        ),
+                        center = center,
+                        radius = size.width * 0.48f
+                    )
+                    // Subtle top & bottom ornamental hairlines
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, palette.accent.copy(alpha = 0.35f), Color.Transparent)
+                        ),
+                        start = Offset(size.width * 0.12f, 0f),
+                        end = Offset(size.width * 0.88f, 0f),
+                        strokeWidth = 0.8.dp.toPx()
+                    )
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, palette.accent.copy(alpha = 0.35f), Color.Transparent)
+                        ),
+                        start = Offset(size.width * 0.18f, size.height),
+                        end = Offset(size.width * 0.82f, size.height),
+                        strokeWidth = 0.8.dp.toPx()
+                    )
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = if (isCompactHeight) 6.dp else 10.dp),
+                        .padding(horizontal = 4.dp, vertical = if (isCompactHeight) 3.dp else 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!isCompactHeight || isInGuidedPlaylist) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = palette.primaryContainer.copy(alpha = if (isNightMode) 0.68f else 0.72f)
-                            ) {
-                                Text(
-                                    text = if (isInGuidedPlaylist) {
-                                        "${activePlaylist?.name ?: "Playlist"} • ${playlistStepIdx + 1}/${playlistSteps.size}"
-                                    } else {
-                                        (currentDhikr?.category ?: "Daily").uppercase()
-                                    },
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isNightMode) palette.accentLight else palette.textPrimary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-
+                            Text(
+                                text = if (isInGuidedPlaylist) {
+                                    "${activePlaylist?.name ?: "Playlist"} • ${playlistStepIdx + 1}/${playlistSteps.size}"
+                                } else {
+                                    (currentDhikr?.category ?: "Daily").uppercase()
+                                },
+                                fontSize = 10.sp,
+                                letterSpacing = 1.2.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accent
+                            )
                             if (isInGuidedPlaylist) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (isNightMode) Color(0xFF421C1C) else Color(0xFFFDE8E8),
@@ -685,35 +637,25 @@ fun TasbihMainScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = "Exit Playlist",
+                                            text = "Exit",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isNightMode) Color(0xFFFFB4B4) else Color(0xFFC62828)
                                         )
-                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Spacer(modifier = Modifier.width(2.dp))
                                         Icon(
                                             imageVector = Icons.Default.Close,
-                                            contentDescription = null,
+                                            contentDescription = "Exit playlist",
                                             tint = if (isNightMode) Color(0xFFFFB4B4) else Color(0xFFC62828),
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(11.dp)
                                         )
                                     }
                                 }
-                            } else if (!isFocusMode) {
-                                Text(
-                                    text = "SWIPE OR TAP",
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 0.8.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textSecondary.copy(alpha = 0.8f)
-                                )
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(4.dp))
                     }
 
                     Row(
@@ -730,7 +672,7 @@ fun TasbihMainScreen(
                                 Icon(
                                     imageVector = Icons.Default.ChevronLeft,
                                     contentDescription = "Previous Dhikr",
-                                    tint = palette.accent.copy(alpha = 0.9f),
+                                    tint = palette.accent.copy(alpha = 0.85f),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -745,30 +687,39 @@ fun TasbihMainScreen(
                             val activeArabic = currentPlaylistStep?.arabicText ?: (currentDhikr?.arabicText ?: "سُبْحَانَ اللَّهِ")
                             val activeTranslit = currentPlaylistStep?.transliteration ?: (currentDhikr?.transliteration ?: "SubhanAllah")
                             val activeTranslation = currentPlaylistStep?.englishTranslation ?: (currentDhikr?.englishTranslation ?: "Glory be to Allah")
-                            val isCompactArabic = activeArabic.length > 48 || isCompactHeight
+                            val isLongArabic = activeArabic.length > 48
+                            val isVeryLongArabic = activeArabic.length > 78
 
                             Text(
                                 text = activeArabic,
                                 fontFamily = ArabicCalligraphyFontFamily,
-                                fontSize = if (isCompactHeight) 17.sp else if (isCompactArabic) 21.sp else 28.sp,
-                                fontWeight = FontWeight.Normal,
+                                fontSize = when {
+                                    isCompactHeight -> 20.sp
+                                    isVeryLongArabic -> 20.sp
+                                    isLongArabic -> 24.sp
+                                    else -> 34.sp
+                                },
                                 color = if (isNightMode || isFocusMode) palette.accentLight else palette.textPrimary,
                                 textAlign = TextAlign.Center,
-                                lineHeight = if (isCompactHeight) 22.sp else if (isCompactArabic) 33.sp else 42.sp
+                                maxLines = if (isCompactHeight) 2 else 3,
+                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = when {
+                                    isCompactHeight -> 26.sp
+                                    isVeryLongArabic -> 29.sp
+                                    isLongArabic -> 34.sp
+                                    else -> 46.sp
+                                }
                             )
-
-                            Spacer(modifier = Modifier.height(if (isCompactHeight) 1.dp else 3.dp))
-
                             Text(
                                 text = activeTranslit,
-                                fontSize = if (isCompactHeight) 12.sp else if (activeTranslit.length > 48) 12.5.sp else 14.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isNightMode || isFocusMode) Color.White.copy(alpha = 0.92f) else palette.accent,
+                                fontFamily = EditorialSerifFontFamily,
+                                fontSize = if (isCompactHeight) 14.sp else if (activeTranslit.length > 48) 15.sp else 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isNightMode || isFocusMode) Color.White.copy(alpha = 0.94f) else palette.accent,
                                 textAlign = TextAlign.Center,
                                 maxLines = if (isCompactHeight) 1 else 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-
                             if (!isCompactHeight) {
                                 Text(
                                     text = activeTranslation,
@@ -791,7 +742,7 @@ fun TasbihMainScreen(
                                 Icon(
                                     imageVector = Icons.Default.ChevronRight,
                                     contentDescription = "Next Dhikr",
-                                    tint = palette.accent.copy(alpha = 0.9f),
+                                    tint = palette.accent.copy(alpha = 0.85f),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -800,21 +751,21 @@ fun TasbihMainScreen(
                 }
             }
 
-            // 4. Target Selector / Guided Playlist Stepper + Sleek Telemetry Counter Capsule
+            // 3. Playlist Stepper OR Slim Target Chips + Astrolabe Counter Medallion
             if (isInGuidedPlaylist) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 3.dp)
                         .testTag("playlist_stepper_row"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     playlistSteps.forEachIndexed { idx, step ->
                         val isCurrent = idx == playlistStepIdx
                         val isPast = idx < playlistStepIdx
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = when {
                                 isCurrent -> palette.accent
                                 isPast -> palette.primaryContainer
@@ -824,8 +775,8 @@ fun TasbihMainScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
-                                text = if (isPast) "Done ${idx + 1}" else if (isCurrent) "${idx + 1} (${step.targetCount})" else "${idx + 1}",
-                                fontSize = 11.sp,
+                                text = if (isPast) "✓ ${idx + 1}" else if (isCurrent) "${idx + 1} (${step.targetCount})" else "${idx + 1}",
+                                fontSize = 10.5.sp,
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
                                 color = when {
@@ -834,83 +785,65 @@ fun TasbihMainScreen(
                                     else -> palette.textSecondary.copy(alpha = 0.72f)
                                 },
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
+                                modifier = Modifier.padding(vertical = 3.dp, horizontal = 2.dp)
                             )
-                        }
-                    }
-                }
-            } else {
-                AnimatedVisibility(
-                    visible = !isFocusMode,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = if (isCompactHeight) 1.dp else 4.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(33, 99, 100, 0).forEach { target ->
-                            val isSelected = targetCount == target
-                            val label = if (target == 0) "Free ∞" else "$target"
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) {
-                                    palette.accent
-                                } else {
-                                    palette.surface.copy(alpha = 0.60f)
-                                },
-                                border = glassStroke(palette, emphasized = isSelected),
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .clickable { viewModel.setTargetCount(target) }
-                                    .testTag("target_chip_$target")
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) palette.onPrimaryColor else palette.textPrimary.copy(alpha = 0.85f),
-                                    modifier = Modifier.padding(
-                                        horizontal = 11.dp,
-                                        vertical = if (isCompactHeight) 2.dp else 4.dp
-                                    )
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // Futuristic Telemetry Counter Capsule with Live Radial Progress
-            Surface(
-                onClick = { viewModel.onBeadPulled() },
-                shape = RoundedCornerShape(26.dp),
-                color = palette.surface.copy(alpha = if (isFocusMode) 0.58f else 0.70f),
-                border = glassStroke(palette, emphasized = true),
-                modifier = Modifier
-                    .padding(vertical = if (isCompactHeight) 1.dp else 2.dp)
-                    .testTag("center_counter_button")
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 2.dp else 6.dp))
+
+            // Astrolabe Radial Counter + Flanking Target Selector / Context
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = if (isCompactHeight) 14.dp else 18.dp,
-                        vertical = if (isCompactHeight) 3.dp else 6.dp
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                // Left Target Strip (33, 99) or Set Counter
+                if (!isInGuidedPlaylist && !isFocusMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(33, 99).forEach { target ->
+                            val isSelected = targetCount == target
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) palette.accent else palette.surface.copy(alpha = 0.56f),
+                                border = glassStroke(palette, emphasized = isSelected),
+                                modifier = Modifier
+                                    .clickable { viewModel.setTargetCount(target) }
+                                    .testTag("target_chip_$target")
+                            ) {
+                                Text(
+                                    text = "$target",
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) palette.onPrimaryColor else palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(64.dp))
+                }
+
+                // Sculpted Circular Astrolabe Counter Hub
+                Surface(
+                    onClick = { viewModel.onBeadPulled() },
+                    shape = CircleShape,
+                    color = palette.surface.copy(alpha = if (isFocusMode) 0.62f else 0.80f),
+                    border = glassStroke(palette, emphasized = true),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .size(if (isCompactHeight) 62.dp else 88.dp)
+                        .testTag("center_counter_button")
                 ) {
-                    if (lapTarget > 0) {
-                        Box(
-                            modifier = Modifier.size(if (isCompactHeight) 26.dp else 32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                            if (lapTarget > 0) {
                                 drawArc(
-                                    color = palette.cardBorder.copy(alpha = 0.42f),
+                                    color = palette.cardBorder.copy(alpha = 0.36f),
                                     startAngle = -90f,
                                     sweepAngle = 360f,
                                     useCenter = false,
@@ -924,61 +857,80 @@ fun TasbihMainScreen(
                                     style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
                                 )
                             }
-                            Text(
-                                text = "${(lapFraction * 100).toInt()}%",
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isNightMode) palette.accentLight else palette.textPrimary
-                            )
+                            // 4 cardinal diamond ticks
+                            val r = size.minDimension / 2f
+                            val d = 2.dp.toPx()
+                            listOf(
+                                Offset(r, 0f),
+                                Offset(size.width, r),
+                                Offset(r, size.height),
+                                Offset(0f, r)
+                            ).forEach { pt ->
+                                val tick = Path().apply {
+                                    moveTo(pt.x, pt.y - d)
+                                    lineTo(pt.x + d, pt.y)
+                                    lineTo(pt.x, pt.y + d)
+                                    lineTo(pt.x - d, pt.y)
+                                    close()
+                                }
+                                drawPath(tick, palette.accentLight.copy(alpha = 0.7f))
+                            }
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                    }
-
-                    Text(
-                        text = "$currentCount",
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                        fontSize = if (isCompactHeight) 24.sp else 38.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isNightMode || isFocusMode) palette.accentLight else palette.textPrimary
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = if (isInGuidedPlaylist) {
-                                "/ ${currentPlaylistStep?.targetCount ?: targetCount}"
-                            } else if (targetCount > 0) {
-                                "/ $targetCount"
-                            } else {
-                                "OPEN"
-                            },
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textSecondary
-                        )
-                        if (isInGuidedPlaylist) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Set: $setCumulativeCount/$playlistTotalCount",
+                                text = "$currentCount",
                                 style = TextStyle(fontFeatureSettings = "tnum"),
-                                fontSize = 10.5.sp,
+                                fontSize = if (isCompactHeight) 20.sp else 28.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = palette.accent
+                                color = if (isNightMode || isFocusMode) palette.accentLight else palette.textPrimary
                             )
-                        } else if (lapsCompleted > 0) {
                             Text(
-                                text = "Laps: $lapsCompleted",
+                                text = when {
+                                    isInGuidedPlaylist -> "$setCumulativeCount/$playlistTotalCount"
+                                    lapsCompleted > 0 -> "Lap ${lapsCompleted + 1}"
+                                    targetCount > 0 -> "/$targetCount"
+                                    else -> "OPEN"
+                                },
                                 style = TextStyle(fontFeatureSettings = "tnum"),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isCompactHeight) 8.5.sp else 10.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = palette.accent
                             )
                         }
                     }
                 }
+
+                // Right Target Strip (100, ∞)
+                if (!isInGuidedPlaylist && !isFocusMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(100, 0).forEach { target ->
+                            val isSelected = targetCount == target
+                            val label = if (target == 0) "∞" else "$target"
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) palette.accent else palette.surface.copy(alpha = 0.56f),
+                                border = glassStroke(palette, emphasized = isSelected),
+                                modifier = Modifier
+                                    .clickable { viewModel.setTargetCount(target) }
+                                    .testTag("target_chip_$target")
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) palette.onPrimaryColor else palette.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(64.dp))
+                }
             }
 
-            // Non-blocking Milestone Celebration Banner
+            // Milestone Celebration Banner
             AnimatedVisibility(
                 visible = milestoneBanner != null,
                 enter = fadeIn(tween(220)) + expandVertically(),
@@ -995,7 +947,7 @@ fun TasbihMainScreen(
                             .testTag("milestone_banner")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -1003,13 +955,13 @@ fun TasbihMainScreen(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
                                 tint = if (banner.isMajor) palette.onPrimaryColor else palette.accentLight,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = banner.title,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (banner.isMajor) palette.onPrimaryColor else palette.textPrimary
                                 )
@@ -1026,7 +978,7 @@ fun TasbihMainScreen(
                 }
             }
 
-            // 5. Hero 3D Orbital Prayer Beads Stage
+            // 4. Expanded 3D Orbital Prayer Beads Stage
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1053,125 +1005,66 @@ fun TasbihMainScreen(
                 )
             }
 
-            // 6. Sleek Tactile Lock & Tension Strip
-            AnimatedVisibility(
-                visible = !isFocusMode && !isCompactHeight,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
+            // 5. Unified Single Artisan Dock (Undo, Quick Lock, 3D Bead Studio, Salah Chain / Adhkar, Reset)
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = palette.surface.copy(alpha = if (isFocusMode) 0.56f else 0.74f),
+                border = glassStroke(palette),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = if (isCompactHeight) 2.dp else 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (singleBeadLock) {
-                            palette.accent.copy(alpha = if (isNightMode) 0.24f else 0.16f)
-                        } else {
-                            palette.surface.copy(alpha = 0.62f)
-                        },
-                        border = glassStroke(palette, emphasized = singleBeadLock),
-                        modifier = Modifier
-                            .clickable { viewModel.setSingleBeadLock(!singleBeadLock) }
-                            .testTag("single_bead_lock_chip")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { viewModel.undoLastBead() },
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 34.dp else 40.dp)
+                                .testTag("undo_button")
                         ) {
                             Icon(
-                                imageVector = if (singleBeadLock) Icons.Default.Lock else Icons.Default.LockOpen,
-                                contentDescription = null,
-                                tint = if (singleBeadLock) {
-                                    if (isNightMode) palette.accentLight else palette.accent
-                                } else palette.textSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (singleBeadLock) "1-Bead Lock" else "Free Glide",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (singleBeadLock) {
-                                    if (isNightMode) palette.accentLight else palette.accent
-                                } else palette.textSecondary
+                                imageVector = Icons.Default.Undo,
+                                contentDescription = "Undo last bead",
+                                tint = if (isNightMode) palette.accentLight else palette.textPrimary,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
-                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(
-                            BeadTension.LIGHT to "Light",
-                            BeadTension.STANDARD to "Standard",
-                            BeadTension.FIRM to "Firm"
-                        ).forEach { (t, label) ->
-                            val isSelected = beadTension == t
-                            Surface(
-                                shape = RoundedCornerShape(11.dp),
-                                color = if (isSelected) palette.accent else palette.surface.copy(alpha = 0.62f),
-                                border = glassStroke(palette, emphasized = isSelected),
+                        if (!isFocusMode) {
+                            IconButton(
+                                onClick = { viewModel.setSingleBeadLock(!singleBeadLock) },
                                 modifier = Modifier
-                                    .clickable { viewModel.setBeadTension(t) }
-                                    .testTag("tension_${label.lowercase()}")
+                                    .size(if (isCompactHeight) 32.dp else 38.dp)
+                                    .testTag("single_bead_lock_chip")
                             ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) palette.onPrimaryColor else palette.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                Icon(
+                                    imageVector = if (singleBeadLock) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    contentDescription = if (singleBeadLock) "1-Bead Lock Active" else "Free Glide",
+                                    tint = if (singleBeadLock) palette.accent else palette.textSecondary,
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(3.dp))
-
-            // 7. Sleek Floating Glass Control Dock
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = palette.surface.copy(alpha = if (isFocusMode) 0.56f else 0.72f),
-                border = glassStroke(palette),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = if (isCompactHeight) 2.dp else 5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { viewModel.undoLastBead() },
-                        modifier = Modifier
-                            .then(if (isCompactHeight) Modifier.size(36.dp) else Modifier)
-                            .testTag("undo_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Undo,
-                            contentDescription = "Undo last bead",
-                            tint = if (isNightMode) palette.accentLight else palette.textPrimary
-                        )
-                    }
-
+                    // Center 3D Bead Studio Jewel Button
                     Surface(
                         onClick = { showBeadStudioSheet = true },
                         shape = RoundedCornerShape(18.dp),
-                        color = palette.primaryContainer.copy(alpha = if (isNightMode) 0.82f else 0.88f),
+                        color = palette.primaryContainer.copy(alpha = if (isNightMode) 0.84f else 0.90f),
                         border = glassStroke(palette, emphasized = true),
                         modifier = Modifier.testTag("bead_studio_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(
-                                horizontal = 14.dp,
-                                vertical = if (isCompactHeight) 5.dp else 7.dp
+                                horizontal = 12.dp,
+                                vertical = if (isCompactHeight) 4.dp else 6.dp
                             ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1179,36 +1072,75 @@ fun TasbihMainScreen(
                                 material = beadMaterial,
                                 design = beadDesign,
                                 isNightMode = isNightMode,
-                                modifier = Modifier.size(if (isCompactHeight) 18.dp else 22.dp)
+                                modifier = Modifier.size(if (isCompactHeight) 18.dp else 21.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = beadMaterial.shortLabel,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isNightMode) palette.accentLight else palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = "Open Bead Studio",
                                 tint = palette.accent,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = { viewModel.resetCounter() },
-                        modifier = Modifier
-                            .then(if (isCompactHeight) Modifier.size(36.dp) else Modifier)
-                            .testTag("reset_counter_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reset counter",
-                            tint = if (isNightMode) palette.accentLight else palette.textPrimary
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!isFocusMode) {
+                            IconButton(
+                                onClick = {
+                                    if (isSalahSetMode) {
+                                        viewModel.exitSalahSetMode()
+                                    } else {
+                                        viewModel.startSalahSetMode()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(if (isCompactHeight) 32.dp else 38.dp)
+                                    .testTag("start_salah_set_pill")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Layers,
+                                    contentDescription = if (isSalahSetMode) "Salah Set ${salahSetStage.stepIndex}/4" else "Start After-Salah Set",
+                                    tint = if (isSalahSetMode) palette.accent else palette.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { onOpenAthkarReader(dayPhase.athkarType) },
+                                modifier = Modifier
+                                    .size(if (isCompactHeight) 32.dp else 38.dp)
+                                    .testTag("daily_athkar_shortcut")
+                            ) {
+                                Icon(
+                                    imageVector = dayPhase.icon,
+                                    contentDescription = "${dayPhase.athkarShortLabel} Adhkar",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { viewModel.resetCounter() },
+                            modifier = Modifier
+                                .size(if (isCompactHeight) 34.dp else 40.dp)
+                                .testTag("reset_counter_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Reset counter",
+                                tint = if (isNightMode) palette.accentLight else palette.textPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1230,7 +1162,7 @@ fun DailyGoalTargetDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Set a steady daily goal to illuminate your progress ring across Tasbih and Analytics.",
+                    text = "Set a steady daily goal to illuminate your progress ring across Tasbih and Rhythm.",
                     fontSize = 13.sp
                 )
                 Row(
@@ -1307,39 +1239,44 @@ private fun BeadStudioBottomSheet(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            val maxSheetHeight = (maxHeight * 0.88f).coerceAtMost(560.dp)
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = palette.surface.copy(alpha = 0.97f),
-                border = glassStroke(palette, emphasized = true),
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = maxSheetHeight)
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
                     .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {}
+                        onClick = onDismiss
                     )
-                    .testTag("bead_studio_sheet")
+            )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Column(
+                val maxSheetHeight = (maxHeight * 0.88f).coerceAtMost(600.dp)
+                Surface(
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = palette.surface.copy(alpha = 0.97f),
+                    border = glassStroke(palette, emphasized = true),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .heightIn(max = maxSheetHeight)
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .testTag("bead_studio_sheet")
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                    ) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
@@ -1367,7 +1304,8 @@ private fun BeadStudioBottomSheet(
                             Column {
                                 Text(
                                     text = "3D Bead Studio",
-                                    fontSize = 16.sp,
+                                    fontFamily = EditorialSerifFontFamily,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isNightMode) palette.accentLight else palette.textPrimary
                                 )
@@ -1393,261 +1331,217 @@ private fun BeadStudioBottomSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-
-            // 1. Bead Material Row
-            Text(
-                text = "Stone & Wood Material",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textSecondary
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(BeadMaterial.entries) { mat ->
-                    val isSelected = mat == selectedMaterial
-                    Surface(
-                        onClick = { onSelectMaterial(mat) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) palette.primaryContainer else palette.surfaceVariant.copy(alpha = 0.55f),
-                        border = glassStroke(palette, emphasized = isSelected),
-                        modifier = Modifier.testTag("studio_material_${mat.name.lowercase()}")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(78.dp)
-                                .padding(vertical = 8.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            BeadCraftPreview(
-                                material = mat,
-                                design = selectedDesign,
-                                isNightMode = isNightMode,
-                                modifier = Modifier.size(30.dp)
-                            )
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Text(
-                                text = mat.shortLabel,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected && isNightMode) palette.accentLight else palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Text(
+                            text = "Stone & Wood Material",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textSecondary
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(BeadMaterial.entries) { mat ->
+                                val isSelected = mat == selectedMaterial
+                                Surface(
+                                    onClick = { onSelectMaterial(mat) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) palette.primaryContainer else palette.surfaceVariant.copy(alpha = 0.55f),
+                                    border = glassStroke(palette, emphasized = isSelected),
+                                    modifier = Modifier.testTag("studio_material_${mat.name.lowercase()}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .width(78.dp)
+                                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        BeadCraftPreview(
+                                            material = mat,
+                                            design = selectedDesign,
+                                            isNightMode = isNightMode,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = mat.shortLabel,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected && isNightMode) palette.accentLight else palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            // 2. Bead Engraving Craft Row
-            Text(
-                text = "Islamic Bead Craft",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textSecondary
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(BeadDesign.entries) { craft ->
-                    val isSelected = craft == selectedDesign
-                    Surface(
-                        onClick = { onSelectDesign(craft) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) palette.primaryContainer else palette.surfaceVariant.copy(alpha = 0.55f),
-                        border = glassStroke(palette, emphasized = isSelected),
-                        modifier = Modifier.testTag("studio_design_${craft.name.lowercase()}")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(92.dp)
-                                .padding(vertical = 8.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            BeadCraftPreview(
-                                material = selectedMaterial,
-                                design = craft,
-                                isNightMode = isNightMode,
-                                modifier = Modifier.size(30.dp)
-                            )
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Text(
-                                text = craft.title.substringBefore(" "),
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected && isNightMode) palette.accentLight else palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Text(
+                            text = "Islamic Bead Craft",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textSecondary
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(BeadDesign.entries) { craft ->
+                                val isSelected = craft == selectedDesign
+                                Surface(
+                                    onClick = { onSelectDesign(craft) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) palette.primaryContainer else palette.surfaceVariant.copy(alpha = 0.55f),
+                                    border = glassStroke(palette, emphasized = isSelected),
+                                    modifier = Modifier.testTag("studio_design_${craft.name.lowercase()}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .width(92.dp)
+                                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        BeadCraftPreview(
+                                            material = selectedMaterial,
+                                            design = craft,
+                                            isNightMode = isNightMode,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(5.dp))
+                                        Text(
+                                            text = craft.title.substringBefore(" "),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected && isNightMode) palette.accentLight else palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            // 3. Acoustic Feedback & Noor Ripple
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Bead Sound",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        SoundEffectType.WOOD_CLICK to "Wood",
-                        SoundEffectType.CRYSTAL_CLICK to "Crystal",
-                        SoundEffectType.PEARL_TAP to "Pearl",
-                        SoundEffectType.SOFT_CHIME to "Chime",
-                        SoundEffectType.MUTE to "Mute"
-                    ).forEach { (sfx, label) ->
-                        val active = selectedSound == sfx
-                        Surface(
-                            onClick = { onSelectSound(sfx) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.testTag("studio_sound_${sfx.name.lowercase()}")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) palette.onPrimaryColor else palette.textPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                            )
+                            Text("Bead Sound", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(
+                                    SoundEffectType.WOOD_CLICK to "Wood",
+                                    SoundEffectType.CRYSTAL_CLICK to "Crystal",
+                                    SoundEffectType.PEARL_TAP to "Pearl",
+                                    SoundEffectType.SOFT_CHIME to "Chime",
+                                    SoundEffectType.MUTE to "Mute"
+                                ).forEach { (sfx, label) ->
+                                    val active = selectedSound == sfx
+                                    Surface(
+                                        onClick = { onSelectSound(sfx) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f),
+                                        modifier = Modifier.testTag("studio_sound_${sfx.name.lowercase()}")
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) palette.onPrimaryColor else palette.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Haptics",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        HapticIntensity.OFF to "Off",
-                        HapticIntensity.MILD to "Mild",
-                        HapticIntensity.MEDIUM to "Medium",
-                        HapticIntensity.STRONG to "Strong"
-                    ).forEach { (haptic, label) ->
-                        val active = selectedHaptic == haptic
-                        Surface(
-                            onClick = { onSelectHaptic(haptic) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) palette.onPrimaryColor else palette.textPrimary,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
+                            Text("Haptics", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(
+                                    HapticIntensity.OFF to "Off",
+                                    HapticIntensity.MILD to "Mild",
+                                    HapticIntensity.MEDIUM to "Medium",
+                                    HapticIntensity.STRONG to "Strong"
+                                ).forEach { (haptic, label) ->
+                                    val active = selectedHaptic == haptic
+                                    Surface(
+                                        onClick = { onSelectHaptic(haptic) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) palette.onPrimaryColor else palette.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            // Cord Tension & 1-Bead Lock
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Cord Tension",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(
-                        BeadTension.LIGHT to "Light",
-                        BeadTension.STANDARD to "Standard",
-                        BeadTension.FIRM to "Firm"
-                    ).forEach { (tension, label) ->
-                        val active = selectedTension == tension
-                        Surface(
-                            onClick = { onSelectTension(tension) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = label,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) palette.onPrimaryColor else palette.textPrimary,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
+                            Text("Cord Tension", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(
+                                    BeadTension.LIGHT to "Light",
+                                    BeadTension.STANDARD to "Standard",
+                                    BeadTension.FIRM to "Firm"
+                                ).forEach { (tension, label) ->
+                                    val active = selectedTension == tension
+                                    Surface(
+                                        onClick = { onSelectTension(tension) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) palette.accent else palette.surfaceVariant.copy(alpha = 0.55f)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) palette.onPrimaryColor else palette.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Single-Bead Lock", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                Text("Prevent accidental multi-bead skips on fast swipes", fontSize = 11.sp, color = palette.textSecondary)
+                            }
+                            Switch(checked = singleBeadLock, onCheckedChange = onToggleSingleBeadLock)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Noor Ripple Effect", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                Text("Luminous 3D halo pulse on every bead pull", fontSize = 11.sp, color = palette.textSecondary)
+                            }
+                            Switch(checked = noorRippleEnabled, onCheckedChange = onToggleNoorRipple)
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Single-Bead Lock",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Prevent accidental multi-bead skips on fast swipes",
-                        fontSize = 11.sp,
-                        color = palette.textSecondary
-                    )
-                }
-                Switch(
-                    checked = singleBeadLock,
-                    onCheckedChange = onToggleSingleBeadLock
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Noor Ripple Effect",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Luminous 3D halo pulse on every bead pull",
-                        fontSize = 11.sp,
-                        color = palette.textSecondary
-                    )
-                }
-                    Switch(
-                        checked = noorRippleEnabled,
-                        onCheckedChange = onToggleNoorRipple
-                    )
-                }
-                    }
-                }
-            }
+        }
         }
     }
 }

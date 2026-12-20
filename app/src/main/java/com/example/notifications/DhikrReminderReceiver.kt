@@ -9,27 +9,44 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
+import com.example.data.model.AsmaUlHusnaRepository
 
 class DhikrReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val reminderTitle = intent.getStringExtra(EXTRA_TITLE) ?: "Time for Daily Dhikr"
-        val reminderMessage = intent.getStringExtra(EXTRA_MESSAGE) ?: "Keep your tongue moist with the remembrance of Allah."
+        val isDailyName = intent.getBooleanExtra(EXTRA_IS_DAILY_NAME, false)
+        val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, NOTIFICATION_ID)
 
-        showNotification(context, reminderTitle, reminderMessage)
+        val (title, message) = if (isDailyName) {
+            val todayName = AsmaUlHusnaRepository.nameOfTheDay()
+            "Name of the Day: ${todayName.transliteration} (${todayName.arabic})" to
+                "${todayName.meaning} — ${todayName.dailyPractice} Tap to recite ${todayName.dhikrTranslit} (${todayName.suggestedCount}×)."
+        } else {
+            val reminderTitle = intent.getStringExtra(EXTRA_TITLE) ?: "Time for Daily Dhikr"
+            val reminderMessage = intent.getStringExtra(EXTRA_MESSAGE) ?: "Keep your tongue moist with the remembrance of Allah."
+            reminderTitle to reminderMessage
+        }
+
+        showNotification(context, notificationId, title, message, isDailyName)
     }
 
-    private fun showNotification(context: Context, title: String, message: String) {
+    private fun showNotification(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        message: String,
+        openDailyName: Boolean
+    ) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val channelId = "dhikr_reminders_channel"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Daily Dhikr & Tasbih Reminders",
+                "Daily Dhikr & 99 Names Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Daily reminders for morning, evening, and nighttime prayers and adhkar."
+                description = "Daily reminders for morning, evening, sleep adhkar, and the 99 Names Name of the Day."
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -37,10 +54,11 @@ class DhikrReminderReceiver : BroadcastReceiver() {
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_OPEN_DAILY_NAME, openDailyName)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            0,
+            notificationId,
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -55,12 +73,15 @@ class DhikrReminderReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(NOTIFICATION_ID, notification)
+        notificationManager.notify(notificationId, notification)
     }
 
     companion object {
         const val NOTIFICATION_ID = 1001
+        const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
         const val EXTRA_TITLE = "extra_reminder_title"
         const val EXTRA_MESSAGE = "extra_reminder_message"
+        const val EXTRA_IS_DAILY_NAME = "extra_is_daily_name"
+        const val EXTRA_OPEN_DAILY_NAME = "extra_open_daily_name"
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.AsmaUlHusnaRepository
 import com.example.data.model.AthkarRepository
 import com.example.data.model.AthkarType
 import com.example.ui.screens.heatmapTierColor
@@ -117,8 +118,57 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("night_mode_toggle").performClick()
         composeTestRule.waitForIdle()
 
-        // Navigate to Adhkar Library, open Sleep Adhkar Reader, create a custom playlist, and launch a guided playlist
+        // Verify 99 Names Daily Companion shortcut on Tasbih main screen
+        composeTestRule.onNodeWithTag("daily_name_shortcut").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("name_of_day_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("deepen_name_ai_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("recite_name_dua_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("recite_name_on_beads_btn").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        // Navigate to dedicated 99 Names Sanctuary tab, verify Name of the Day Hero, Short Lesson, Du'a Preview, Category Filter & Recite on 3D Beads
+        composeTestRule.onNodeWithTag("nav_tab_names").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("name_of_day_card").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("names_category_mercy_love"))
+        composeTestRule.onNodeWithTag("hero_short_lesson", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("hero_name_dua_preview", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("names_category_mercy_love").performClick()
+        composeTestRule.onNodeWithTag("names_category_all").performClick()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("name_of_day_reflect_btn"))
+        composeTestRule.onNodeWithTag("name_of_day_reflect_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("name_of_day_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("name_short_lesson_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("deepen_name_ai_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("recite_name_on_beads_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("recite_name_dua_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("name_sheet_close_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("allah_name_row_1"))
+        composeTestRule.onNodeWithTag("allah_name_row_1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("name_of_day_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("deepen_name_ai_btn").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("recite_name_dua_btn").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_tab_names").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("name_of_day_pray_dua_btn"))
+        composeTestRule.onNodeWithTag("name_of_day_pray_dua_btn").performClick()
+        composeTestRule.waitForIdle()
+
+        // Navigate back to Adhkar Library, open AI Playlist builder & Sleep Adhkar Reader, create a custom playlist, and launch a guided playlist
         composeTestRule.onNodeWithTag("nav_tab_library").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("ai_playlist_builder_btn"))
+        composeTestRule.onNodeWithTag("ai_playlist_builder_btn").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("ai_playlist_builder_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ai_playlist_intention_input").performScrollTo().performTextInput("Calm and patience")
+        composeTestRule.onNodeWithTag("ai_playlist_close_btn").performClick()
         composeTestRule.waitForIdle()
 
         // Verify Sleep Athkar data & UI flow
@@ -126,9 +176,11 @@ class AppLaunchRobolectricTest {
         assertEquals(15, sleepList.size)
         assertTrue(sleepList.all { it.arabicText.isNotBlank() && it.targetCount > 0 && it.reference.isNotBlank() })
 
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("sleep_adhkar_booklet_card"))
         composeTestRule.onNodeWithTag("sleep_adhkar_booklet_card").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("athkar_tab_sleep").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("athkar_reflect_btn").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("athkar_tap_counter").performClick()
         composeTestRule.onNodeWithTag("athkar_tab_morning").performClick()
         composeTestRule.onNodeWithTag("athkar_tab_sleep").performClick()
@@ -158,13 +210,18 @@ class AppLaunchRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("daily_goal_card"))
         composeTestRule.onNodeWithTag("daily_goal_card").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("weekly_ai_insight_card"))
+        composeTestRule.onNodeWithTag("weekly_ai_insight_card").assertIsDisplayed()
         composeTestRule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("heatmap_legend_row"))
         composeTestRule.onNodeWithTag("monthly_consistency_heatmap").assertIsDisplayed()
         composeTestRule.onNodeWithTag("heatmap_legend_row").assertIsDisplayed()
 
-        // Open Settings and interact with Bead Materials, Islamic Bead Craft, Sound, Chimes, and Themes
+        // Open Settings and interact with Bead Materials, Islamic Bead Craft, 99 Names Reminder, Sound, Chimes, and Themes
         composeTestRule.onNodeWithTag("nav_tab_settings").performClick()
         composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("reminder_switch_4"))
+        composeTestRule.onNodeWithTag("reminder_switch_4").assertIsDisplayed()
 
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("bead_material_black_onyx"))
         composeTestRule.onNodeWithTag("bead_material_black_onyx").performClick()
@@ -226,7 +283,9 @@ class AppLaunchRobolectricTest {
         composeTestRule.onNodeWithTag("theme_chip_ottoman_iznik").performClick()
         composeTestRule.waitForIdle()
 
-        // Verify Library, Qibla, Analytics, and Tasbih render cleanly under Ottoman Iznik theme
+        // Verify 99 Names, Library, Qibla, Analytics, and Tasbih render cleanly under Ottoman Iznik theme
+        composeTestRule.onNodeWithTag("nav_tab_names").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_tab_library").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("nav_tab_qibla").performClick()
@@ -267,5 +326,43 @@ class AppLaunchRobolectricTest {
             val colors = (0..4).map { tier -> heatmapTierColor(tier, style) }
             assertEquals("Theme $style should have 5 distinct heatmap colors", 5, colors.distinct().size)
         }
+    }
+
+    @Test
+    fun asmaUlHusnaRepository_containsAll99DistinctNamesAndProducesValidDailyDhikr() {
+        val names = AsmaUlHusnaRepository.allNames
+        assertEquals(99, names.size)
+        assertEquals(99, names.map { it.number }.distinct().size)
+        assertTrue(
+            names.all {
+                val dua = it.propheticOrQuranicDua
+                val duaItem = it.duaToDhikrItem()
+                it.arabic.isNotBlank() &&
+                    it.transliteration.isNotBlank() &&
+                    it.meaning.isNotBlank() &&
+                    it.dailyPractice.isNotBlank() &&
+                    it.shortLesson.isNotBlank() &&
+                    it.rootHint.isNotBlank() &&
+                    it.quranReference.isNotBlank() &&
+                    dua.arabic.isNotBlank() &&
+                    dua.transliteration.isNotBlank() &&
+                    dua.meaning.isNotBlank() &&
+                    dua.source.isNotBlank() &&
+                    dua.suggestedCount > 0 &&
+                    duaItem.id == 9100L + it.number &&
+                    duaItem.arabicText == dua.arabic &&
+                    duaItem.reference == dua.source
+            }
+        )
+
+        val alWahhab = names.first { it.number == 16 }
+        val wahhabDua = alWahhab.propheticOrQuranicDua
+        assertTrue(wahhabDua.source.contains("3:8"))
+        assertTrue(wahhabDua.transliteration.contains("Wahhab", ignoreCase = true))
+
+        val today = AsmaUlHusnaRepository.nameOfTheDay()
+        assertTrue(today.number in 1..99)
+        val dhikr = today.toDhikrItem()
+        assertTrue(dhikr.arabicText.isNotBlank() && dhikr.transliteration.startsWith("Ya ") && dhikr.defaultTarget > 0)
     }
 }

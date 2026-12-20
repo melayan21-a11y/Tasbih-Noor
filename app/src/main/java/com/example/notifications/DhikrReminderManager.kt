@@ -15,7 +15,8 @@ data class ReminderSetting(
     val defaultMinute: Int,
     var isEnabled: Boolean = false,
     var hour: Int = defaultHour,
-    var minute: Int = defaultMinute
+    var minute: Int = defaultMinute,
+    val isDailyAllahName: Boolean = false
 )
 
 class DhikrReminderManager(private val context: Context) {
@@ -26,8 +27,10 @@ class DhikrReminderManager(private val context: Context) {
         if (alarmManager == null) return
 
         val intent = Intent(context, DhikrReminderReceiver::class.java).apply {
+            putExtra(DhikrReminderReceiver.EXTRA_NOTIFICATION_ID, 1000 + reminder.id)
             putExtra(DhikrReminderReceiver.EXTRA_TITLE, reminder.title)
             putExtra(DhikrReminderReceiver.EXTRA_MESSAGE, reminder.subtitle)
+            putExtra(DhikrReminderReceiver.EXTRA_IS_DAILY_NAME, reminder.isDailyAllahName)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -42,7 +45,6 @@ class DhikrReminderManager(private val context: Context) {
             set(Calendar.MINUTE, reminder.minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            // If time is already past today, schedule for tomorrow
             if (timeInMillis <= System.currentTimeMillis()) {
                 add(Calendar.DAY_OF_YEAR, 1)
             }

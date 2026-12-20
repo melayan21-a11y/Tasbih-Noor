@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CompassCalibration
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -49,31 +45,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
 import com.example.data.prayer.CityLocation
 import com.example.data.prayer.CityLocations
 import com.example.data.prayer.PrayerTimesResult
-import com.example.ui.theme.ArabicCalligraphyFontFamily
-import com.example.ui.theme.LocalTasbihPalette
+import com.example.ui.components.SacredGlassCard
+import com.example.ui.components.SanctuaryAtmosphericBackdrop
+import com.example.ui.components.sacredGlassContainer
+import com.example.ui.components.sacredGlassStroke
 import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.ArabicCalligraphyFontFamily
+import com.example.ui.theme.EditorialSerifFontFamily
+import com.example.ui.theme.LocalTasbihPalette
 import com.example.ui.viewmodel.TasbihViewModel
 import kotlin.math.abs
 import kotlin.math.cos
@@ -108,37 +110,33 @@ fun QiblaScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-    ) {
-        Image(
-            painter = painterResource(id = palette.backgroundRes),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = if (isNightMode) 0.25f else 0.17f
+    Box(modifier = modifier.fillMaxSize()) {
+        SanctuaryAtmosphericBackdrop(
+            palette = palette,
+            artAlpha = if (isNightMode) 0.27f else 0.19f
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            // Header: Title & City Selector Pill
+            // Header: Editorial Title & City Selector Pill
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 8.dp),
+                    .padding(top = 4.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Qibla Compass",
-                        fontSize = 22.sp,
+                        fontFamily = EditorialSerifFontFamily,
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
                         color = headingColor
                     )
                     Text(
@@ -152,9 +150,9 @@ fun QiblaScreen(
                             ) {
                                 append("اتجاه القبلة الشريفة")
                             }
-                            append(" • Kaaba Direction")
+                            append("  •  Kaaba Bearing")
                         },
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = palette.accent
                     )
@@ -162,21 +160,21 @@ fun QiblaScreen(
 
                 // City Selector Pill
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = palette.primaryContainer.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, palette.cardBorder),
+                    shape = RoundedCornerShape(16.dp),
+                    color = sacredGlassContainer(palette, emphasized = true),
+                    border = sacredGlassStroke(palette, emphasized = true),
                     modifier = Modifier
                         .clickable { showCityPicker = true }
                         .testTag("city_selector_pill")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = "Select City",
-                            tint = headingColor,
+                            tint = palette.accent,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -189,6 +187,40 @@ fun QiblaScreen(
                     }
                 }
             }
+
+            // Gold diamond hairline divider
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .padding(bottom = 2.dp)
+            ) {
+                val midY = size.height / 2f
+                val midX = size.width / 2f
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            palette.accent.copy(alpha = 0.45f),
+                            Color.Transparent
+                        )
+                    ),
+                    start = Offset(0f, midY),
+                    end = Offset(size.width, midY),
+                    strokeWidth = 1.dp.toPx()
+                )
+                val d = 3.dp.toPx()
+                val diamond = Path().apply {
+                    moveTo(midX, midY - d)
+                    lineTo(midX + d, midY)
+                    lineTo(midX, midY + d)
+                    lineTo(midX - d, midY)
+                    close()
+                }
+                drawPath(diamond, color = palette.accentLight.copy(alpha = 0.85f))
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Standalone Qibla Compass Content
             QiblaCompassView(
@@ -278,23 +310,22 @@ private fun QiblaCompassView(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(bottom = 80.dp)
+        contentPadding = PaddingValues(bottom = 92.dp)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = if (isAligned) palette.primaryContainer.copy(alpha = 0.94f) else palette.surface.copy(alpha = 0.92f),
-                border = BorderStroke(
-                    if (isAligned) 2.dp else 1.dp,
-                    if (isAligned) palette.accent else palette.cardBorder
-                ),
+            SacredGlassCard(
+                palette = palette,
+                emphasized = isAligned,
+                cornerRadius = 20.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = 4.dp)
                     .testTag("qibla_status_banner")
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -313,13 +344,14 @@ private fun QiblaCompassView(
                         }
                         Text(
                             text = if (isAligned) {
-                                "🕋 Facing the Kaaba (Qibla) ✓"
+                                "Facing the Kaaba (Qibla) ✓"
                             } else if (relativeAngle > 0) {
-                                "Turn ${(relativeAngle.roundToInt())}° to the Right ➔"
+                                "Turn ${(relativeAngle.roundToInt())}° Right ➔"
                             } else {
-                                "Turn ${(-relativeAngle.roundToInt())}° to the Left ⬅"
+                                "Turn ${(-relativeAngle.roundToInt())}° Left ⬅"
                             },
-                            fontSize = 16.sp,
+                            fontFamily = EditorialSerifFontFamily,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isAligned) headingColor else palette.textPrimary
                         )
@@ -327,11 +359,11 @@ private fun QiblaCompassView(
 
                     Text(
                         text = if (isAligned) {
-                            "Alhamdulillah — You are precisely aligned with the Holy Sanctuary"
+                            "Alhamdulillah — Aligned precisely with the Holy Sanctuary"
                         } else {
-                            "Rotate your device until the gold Kaaba needle points straight up"
+                            "Rotate gently until the golden Kaaba needle points upward"
                         },
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = palette.textSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 2.dp)
@@ -346,31 +378,55 @@ private fun QiblaCompassView(
                 contentDescription = "Device Facing Direction",
                 tint = if (isAligned) palette.accent else palette.accentLight.copy(alpha = 0.85f),
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(24.dp)
                     .padding(bottom = 2.dp)
             )
 
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(290.dp)
+                    .size(292.dp)
                     .testTag("qibla_compass_dial")
             ) {
-                Canvas(modifier = Modifier.size(290.dp)) {
+                // Atmospheric celestial aura + 8-point Rub el Hizb Astrolabe ring
+                Canvas(modifier = Modifier.size(292.dp)) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                alignmentColor.copy(alpha = if (isAligned) 0.40f else 0.14f),
+                                alignmentColor.copy(alpha = if (isAligned) 0.42f else 0.16f),
                                 Color.Transparent
                             ),
                             center = center,
                             radius = size.width / 2f
                         )
                     )
+                    // Geometric 8-point Rub el Hizb star ring behind dial
+                    val starSide = size.width * 0.68f
+                    val starTopLeft = Offset(center.x - starSide / 2f, center.y - starSide / 2f)
+                    val starRectSize = Size(starSide, starSide)
+                    drawRect(
+                        color = palette.accentLight.copy(alpha = if (isAligned) 0.34f else 0.14f),
+                        topLeft = starTopLeft,
+                        size = starRectSize,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    rotate(degrees = 45f, pivot = center) {
+                        drawRect(
+                            color = palette.accentLight.copy(alpha = if (isAligned) 0.34f else 0.14f),
+                            topLeft = starTopLeft,
+                            size = starRectSize,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
                     drawCircle(
-                        color = if (isAligned) palette.accent else palette.cardBorder,
+                        color = if (isAligned) palette.accent else palette.cardBorder.copy(alpha = 0.8f),
                         radius = size.width / 2f - 8f,
-                        style = Stroke(width = if (isAligned) 4f else 2.5f)
+                        style = Stroke(width = if (isAligned) 3.5f else 2f)
+                    )
+                    drawCircle(
+                        color = palette.accentLight.copy(alpha = 0.3f),
+                        radius = size.width / 2f - 18f,
+                        style = Stroke(width = 1f)
                     )
                 }
 
@@ -438,15 +494,50 @@ private fun QiblaCompassView(
                     )
                 }
 
+                // Bespoke Geometric Kaaba Sanctuary Medallion
                 Surface(
                     shape = CircleShape,
-                    color = if (isAligned) palette.accent else palette.surface,
-                    border = BorderStroke(2.5.dp, palette.accent),
+                    color = if (isAligned) palette.accent.copy(alpha = 0.25f) else palette.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(2.dp, if (isAligned) palette.accent else palette.accentLight.copy(alpha = 0.8f)),
                     shadowElevation = 6.dp,
-                    modifier = Modifier.size(68.dp)
+                    modifier = Modifier.size(72.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(text = "🕋", fontSize = 30.sp)
+                        Canvas(modifier = Modifier.size(38.dp)) {
+                            val cubeSize = size.minDimension * 0.84f
+                            val left = (size.width - cubeSize) / 2f
+                            val top = (size.height - cubeSize) / 2f
+                            // Obsidian Kiswah sanctuary cube
+                            drawRoundRect(
+                                color = Color(0xFF15161A),
+                                topLeft = Offset(left, top),
+                                size = Size(cubeSize, cubeSize),
+                                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            )
+                            // Gold Kiswah Hizam calligraphy belt across upper third
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color(0xFFC59B38), Color(0xFFF6DF85), Color(0xFFC59B38))
+                                ),
+                                topLeft = Offset(left, top + cubeSize * 0.24f),
+                                size = Size(cubeSize, cubeSize * 0.14f)
+                            )
+                            // Golden Al-Multazam sanctuary door
+                            drawRoundRect(
+                                color = Color(0xFFE6BE53),
+                                topLeft = Offset(left + cubeSize * 0.56f, top + cubeSize * 0.52f),
+                                size = Size(cubeSize * 0.20f, cubeSize * 0.34f),
+                                cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                            )
+                            // Hairline gold border around Kaaba silhouette
+                            drawRoundRect(
+                                color = Color(0xFFD4AF37).copy(alpha = 0.7f),
+                                topLeft = Offset(left, top),
+                                size = Size(cubeSize, cubeSize),
+                                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                        }
                     }
                 }
             }
@@ -461,13 +552,12 @@ private fun QiblaCompassView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                        border = BorderStroke(1.dp, palette.cardBorder)
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(13.dp)) {
                             Text(
                                 text = "Qibla Bearing",
                                 fontSize = 11.sp,
@@ -477,7 +567,8 @@ private fun QiblaCompassView(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${result.qiblaBearing}°",
-                                fontSize = 19.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
@@ -489,13 +580,12 @@ private fun QiblaCompassView(
                         }
                     }
 
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                        border = BorderStroke(1.dp, palette.cardBorder)
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(13.dp)) {
                             Text(
                                 text = "Current Heading",
                                 fontSize = 11.sp,
@@ -505,7 +595,8 @@ private fun QiblaCompassView(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${azimuthDegrees.roundToInt()}° $cardinalDirection",
-                                fontSize = 19.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
@@ -522,13 +613,12 @@ private fun QiblaCompassView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                        border = BorderStroke(1.dp, palette.cardBorder)
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(13.dp)) {
                             Text(
                                 text = "Distance to Makkah",
                                 fontSize = 11.sp,
@@ -538,7 +628,8 @@ private fun QiblaCompassView(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${result.distanceToMakkahKm.roundToInt()} km",
-                                fontSize = 19.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
@@ -550,13 +641,12 @@ private fun QiblaCompassView(
                         }
                     }
 
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.94f)),
-                        border = BorderStroke(1.dp, palette.cardBorder)
+                    SacredGlassCard(
+                        palette = palette,
+                        cornerRadius = 18.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.padding(13.dp)) {
                             Text(
                                 text = "Holy Sanctuary",
                                 fontSize = 11.sp,
@@ -566,7 +656,8 @@ private fun QiblaCompassView(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "21.42° N, 39.83° E",
-                                fontSize = 14.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = headingColor
                             )
@@ -582,10 +673,9 @@ private fun QiblaCompassView(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = palette.surfaceVariant.copy(alpha = 0.92f)),
-                border = BorderStroke(1.dp, palette.cardBorder),
+            SacredGlassCard(
+                palette = palette,
+                cornerRadius = 18.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -604,7 +694,8 @@ private fun QiblaCompassView(
                     Column {
                         Text(
                             text = "Sensor Calibration & Guidance",
-                            fontSize = 12.sp,
+                            fontFamily = EditorialSerifFontFamily,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = headingColor
                         )

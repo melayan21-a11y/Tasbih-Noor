@@ -1,11 +1,22 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.TasbihDatabase
+import com.example.data.ai.DailyNameCompanion
+import com.example.data.ai.GeneratedPlaylistDraft
+import com.example.data.ai.ScannedDhikrDraft
+import com.example.data.ai.TasbihAiRepository
+import com.example.data.ai.WeeklySpiritualInsight
 import com.example.data.dao.DhikrDailyStat
 import com.example.data.dao.DhikrTypeStat
+import com.example.data.model.AllahName
+import com.example.data.model.AsmaUlHusnaRepository
 import com.example.data.model.DhikrItem
 import com.example.data.model.DhikrPlaylist
 import com.example.data.model.DhikrPlaylistSerializer
@@ -32,7 +43,10 @@ import com.example.util.AudioHapticManager
 import com.example.util.HapticIntensity
 import com.example.util.SoundEffectType
 import com.example.util.TasbihPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,11 +54,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+
+private const val VM_AI_TAG = "TasbihViewModelAI"
+
+sealed interface AiPanelState<out T> {
+    data object Idle : AiPanelState<Nothing>
+    data object Loading : AiPanelState<Nothing>
+    data class Success<T>(val data: T) : AiPanelState<T>
+    data class Error(val message: String) : AiPanelState<Nothing>
+}
+
+sealed interface AiReflectionState {
+    data object Idle : AiReflectionState
+    data object Loading : AiReflectionState
+    data class Streaming(val text: String) : AiReflectionState
+    data class Success(val text: String) : AiReflectionState
+    data class Error(val message: String) : AiReflectionState
+}
 
 data class MonthDayStat(
     val dayOfMonth: Int,
@@ -215,12 +246,83 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     private var milestoneDismissJob: Job? = null
     private var lastCelebratedGoalDate: String? = null
 
-    // Reminders
+    private val aiRepository by lazy { TasbihAiRepository() }
+
+    val allAllahNames: List<AllahName> = AsmaUlHusnaRepository.allNames
+    private val _nameOfTheDay = MutableStateFlow(AsmaUlHusnaRepository.nameOfTheDay())
+    val nameOfTheDay: StateFlow<AllahName> = _nameOfTheDay.asStateFlow()
+
+    private val _inspectedAllahName = MutableStateFlow(_nameOfTheDay.value)
+    val inspectedAllahName: StateFlow<AllahName> = _inspectedAllahName.asStateFlow()
+
+    private val _learnedAllahNames = MutableStateFlow(preferences.learnedAllahNames)
+    val learnedAllahNames: StateFlow<Set<Int>> = _learnedAllahNames.asStateFlow()
+
+    private val _nameCompanionState = MutableStateFlow<AiPanelState<DailyNameCompanion>>(AiPanelState.Idle)
+    val nameCompanionState: StateFlow<AiPanelState<DailyNameCompanion>> = _nameCompanionState.asStateFlow()
+
+    private val _playlistGeneratorState = MutableStateFlow<AiPanelState<GeneratedPlaylistDraft>>(AiPanelState.Idle)
+    val playlistGeneratorState: StateFlow<AiPanelState<GeneratedPlaylistDraft>> = _playlistGeneratorState.asStateFlow()
+
+    private val _scanDhikrState = MutableStateFlow<AiPanelState<ScannedDhikrDraft>>(AiPanelState.Idle)
+    val scanDhikrState: StateFlow<AiPanelState<ScannedDhikrDraft>> = _scanDhikrState.asStateFlow()
+
+    private val _reflectionState = MutableStateFlow<AiReflectionState>(AiReflectionState.Idle)
+    val reflectionState: StateFlow<AiReflectionState> = _reflectionState.asStateFlow()
+
+    private val _weeklyInsightState = MutableStateFlow<AiPanelState<WeeklySpiritualInsight>>(AiPanelState.Idle)
+    val weeklyInsightState: StateFlow<AiPanelState<WeeklySpiritualInsight>> = _weeklyInsightState.asStateFlow()
+
+    private var nameCompanionJob: Job? = null
+    private var playlistGenJob: Job? = null
+    private var scanJob: Job? = null
+    private var reflectionJob: Job? = null
+    private var insightJob: Job? = null
+
+    // Reminders (persisted cleanly via TasbihPreferences)
     private val _reminders = MutableStateFlow(
         listOf(
-            ReminderSetting(1, "Morning Adhkar", "Start your morning with SubhanAllah & Alhamdulillah", 6, 30, true),
-            ReminderSetting(2, "Evening Adhkar", "Protect your evening with Astaghfirullah & Ayatul Kursi", 18, 0, true),
-            ReminderSetting(3, "Sleep Adhkar", "Recite Ayat al-Kursi, Three Quls & bedtime tasbih before sleep", 21, 30, false)
+            ReminderSetting(
+                id = 4,
+                title = "99 Names • Name of the Day",
+                subtitle = "Today: ${_nameOfTheDay.value.transliteration} — ${_nameOfTheDay.value.meaning}",
+                defaultHour = 8,
+                defaultMinute = 0,
+                isEnabled = preferences.isReminderEnabled(4, false),
+                hour = preferences.getReminderHour(4, 8),
+                minute = preferences.getReminderMinute(4, 0),
+                isDailyAllahName = true
+            ),
+            ReminderSetting(
+                id = 1,
+                title = "Morning Adhkar",
+                subtitle = "Start your morning with SubhanAllah & Alhamdulillah",
+                defaultHour = 6,
+                defaultMinute = 30,
+                isEnabled = preferences.isReminderEnabled(1, true),
+                hour = preferences.getReminderHour(1, 6),
+                minute = preferences.getReminderMinute(1, 30)
+            ),
+            ReminderSetting(
+                id = 2,
+                title = "Evening Adhkar",
+                subtitle = "Protect your evening with Astaghfirullah & Ayatul Kursi",
+                defaultHour = 18,
+                defaultMinute = 0,
+                isEnabled = preferences.isReminderEnabled(2, true),
+                hour = preferences.getReminderHour(2, 18),
+                minute = preferences.getReminderMinute(2, 0)
+            ),
+            ReminderSetting(
+                id = 3,
+                title = "Sleep Adhkar",
+                subtitle = "Recite Ayat al-Kursi, Three Quls & bedtime tasbih before sleep",
+                defaultHour = 21,
+                defaultMinute = 30,
+                isEnabled = preferences.isReminderEnabled(3, false),
+                hour = preferences.getReminderHour(3, 21),
+                minute = preferences.getReminderMinute(3, 30)
+            )
         )
     )
     val reminders: StateFlow<List<ReminderSetting>> = _reminders.asStateFlow()
@@ -780,6 +882,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleReminder(reminderId: Int, isEnabled: Boolean) {
+        preferences.setReminderEnabled(reminderId, isEnabled)
         val updated = _reminders.value.map {
             if (it.id == reminderId) it.copy(isEnabled = isEnabled) else it
         }
@@ -793,6 +896,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateReminderTime(reminderId: Int, hour: Int, minute: Int) {
+        preferences.setReminderTime(reminderId, hour, minute)
         val updated = _reminders.value.map {
             if (it.id == reminderId) it.copy(hour = hour, minute = minute) else it
         }
@@ -800,6 +904,300 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         val reminder = updated.find { it.id == reminderId } ?: return
         if (reminder.isEnabled) {
             reminderManager.scheduleReminder(reminder)
+        }
+    }
+
+    // =========================================================================
+    // Gemini 4 Hydrogen AI Features & 99 Names of Allah Daily Companion
+    // =========================================================================
+
+    fun inspectAllahName(name: AllahName) {
+        if (_inspectedAllahName.value.number != name.number) {
+            _inspectedAllahName.value = name
+            _nameCompanionState.value = AiPanelState.Idle
+        }
+    }
+
+    fun loadDailyNameCompanion(
+        name: AllahName = _inspectedAllahName.value,
+        forceRefresh: Boolean = false
+    ) {
+        val current = _nameCompanionState.value
+        if (!forceRefresh && current is AiPanelState.Success && current.data.nameNumber == name.number) {
+            return
+        }
+        nameCompanionJob?.cancel()
+        nameCompanionJob = viewModelScope.launch {
+            _inspectedAllahName.value = name
+            _nameCompanionState.value = AiPanelState.Loading
+            try {
+                val result = aiRepository.generateDailyNameCompanion(name)
+                _nameCompanionState.value = AiPanelState.Success(result)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_AI_TAG, "Name companion timed out", e)
+                _nameCompanionState.value = AiPanelState.Error(
+                    "Connection timed out while fetching deeper reflection. Please try again."
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_AI_TAG, "Failed to generate Name of the Day companion", e)
+                _nameCompanionState.value = AiPanelState.Error(
+                    e.localizedMessage ?: "Unable to connect to Gemini AI right now."
+                )
+            }
+        }
+    }
+
+    fun reciteAllahNameOnBeads(
+        name: AllahName,
+        customArabic: String? = null,
+        customTranslit: String? = null,
+        customMeaning: String? = null,
+        customCount: Int? = null
+    ) {
+        val base = name.toDhikrItem()
+        val item = base.copy(
+            arabicText = customArabic?.takeIf { it.isNotBlank() } ?: base.arabicText,
+            transliteration = customTranslit?.takeIf { it.isNotBlank() } ?: base.transliteration,
+            englishTranslation = customMeaning?.takeIf { it.isNotBlank() } ?: base.englishTranslation,
+            defaultTarget = customCount?.takeIf { it > 0 } ?: base.defaultTarget
+        )
+        markAllahNameStudied(name.number)
+        selectDhikr(item)
+    }
+
+    fun reciteAllahNameDuaOnBeads(
+        name: AllahName,
+        customArabic: String? = null,
+        customTranslit: String? = null,
+        customMeaning: String? = null,
+        customSource: String? = null,
+        customCount: Int? = null
+    ) {
+        val base = name.duaToDhikrItem()
+        val item = base.copy(
+            arabicText = customArabic?.takeIf { it.isNotBlank() } ?: base.arabicText,
+            transliteration = customTranslit?.takeIf { it.isNotBlank() } ?: base.transliteration,
+            englishTranslation = customMeaning?.takeIf { it.isNotBlank() } ?: base.englishTranslation,
+            reference = customSource?.takeIf { it.isNotBlank() } ?: base.reference,
+            defaultTarget = customCount?.takeIf { it > 0 } ?: base.defaultTarget
+        )
+        markAllahNameStudied(name.number)
+        selectDhikr(item)
+    }
+
+    fun toggleAllahNameStudied(nameNumber: Int) {
+        val current = _learnedAllahNames.value
+        val updated = if (nameNumber in current) current - nameNumber else current + nameNumber
+        _learnedAllahNames.value = updated
+        preferences.learnedAllahNames = updated
+    }
+
+    fun markAllahNameStudied(nameNumber: Int) {
+        val current = _learnedAllahNames.value
+        if (nameNumber !in current) {
+            val updated = current + nameNumber
+            _learnedAllahNames.value = updated
+            preferences.learnedAllahNames = updated
+        }
+    }
+
+    fun generateGuidedPlaylist(intention: String) {
+        if (intention.isBlank()) return
+        playlistGenJob?.cancel()
+        playlistGenJob = viewModelScope.launch {
+            _playlistGeneratorState.value = AiPanelState.Loading
+            try {
+                val draft = aiRepository.generateGuidedPlaylist(intention.trim())
+                if (draft.steps.isEmpty()) {
+                    _playlistGeneratorState.value = AiPanelState.Error("No steps returned for this intention. Try rephrasing.")
+                } else {
+                    _playlistGeneratorState.value = AiPanelState.Success(draft)
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_AI_TAG, "Playlist generation timed out", e)
+                _playlistGeneratorState.value = AiPanelState.Error("Request timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_AI_TAG, "Playlist generation failed", e)
+                _playlistGeneratorState.value = AiPanelState.Error(
+                    e.localizedMessage ?: "Failed to build playlist right now."
+                )
+            }
+        }
+    }
+
+    fun clearPlaylistGeneratorState() {
+        playlistGenJob?.cancel()
+        _playlistGeneratorState.value = AiPanelState.Idle
+    }
+
+    fun launchGeneratedPlaylist(draft: GeneratedPlaylistDraft, saveToLibrary: Boolean) {
+        viewModelScope.launch {
+            val playlist = DhikrPlaylist(
+                id = if (saveToLibrary) 0L else 9500L,
+                name = draft.title,
+                subtitle = draft.subtitle,
+                stepsJson = DhikrPlaylistSerializer.stepsToJson(draft.steps),
+                isBuiltIn = false,
+                orderIndex = (allPlaylists.value.maxOfOrNull { it.orderIndex } ?: 4) + 1
+            )
+            val finalPlaylist = if (saveToLibrary) {
+                val newId = repository.savePlaylist(playlist)
+                playlist.copy(id = newId)
+            } else {
+                playlist
+            }
+            startPlaylist(finalPlaylist)
+        }
+    }
+
+    fun scanDhikrFromUri(uri: Uri) {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            _scanDhikrState.value = AiPanelState.Loading
+            try {
+                val bitmap = withContext(Dispatchers.IO) {
+                    decodeScaledBitmap(uri, maxDimension = 1024)
+                }
+                if (bitmap == null) {
+                    _scanDhikrState.value = AiPanelState.Error("Could not decode the selected image.")
+                    return@launch
+                }
+                val draft = aiRepository.extractDhikrFromImage(bitmap)
+                _scanDhikrState.value = AiPanelState.Success(draft)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_AI_TAG, "Image scan timed out", e)
+                _scanDhikrState.value = AiPanelState.Error("Image scan timed out. Please try a clearer or smaller image.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_AI_TAG, "Photo-to-Dhikr scan failed", e)
+                _scanDhikrState.value = AiPanelState.Error(
+                    e.localizedMessage ?: "Failed to read dhikr from photo."
+                )
+            }
+        }
+    }
+
+    private fun decodeScaledBitmap(uri: Uri, maxDimension: Int): Bitmap? {
+        val resolver = getApplication<Application>().contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        }
+    }
+
+    fun clearScanDhikrState() {
+        scanJob?.cancel()
+        _scanDhikrState.value = AiPanelState.Idle
+    }
+
+    fun saveScannedDhikr(draft: ScannedDhikrDraft, startReciting: Boolean) {
+        viewModelScope.launch {
+            val item = DhikrItem(
+                arabicText = draft.arabicText.ifBlank { draft.transliteration },
+                transliteration = draft.transliteration,
+                englishTranslation = draft.englishTranslation,
+                category = draft.category.ifBlank { "Custom" },
+                defaultTarget = draft.suggestedTarget.coerceIn(1, 1000),
+                virtues = draft.sourceNote,
+                reference = "Scanned to Library",
+                isCustom = true
+            )
+            val id = repository.addCustomDhikr(item)
+            if (startReciting) {
+                selectDhikr(item.copy(id = id))
+            }
+        }
+    }
+
+    fun reflectOnDhikr(
+        title: String,
+        arabic: String,
+        translation: String,
+        reference: String = ""
+    ) {
+        reflectionJob?.cancel()
+        reflectionJob = viewModelScope.launch {
+            _reflectionState.value = AiReflectionState.Loading
+            try {
+                val full = aiRepository.streamDhikrReflection(
+                    title = title,
+                    arabic = arabic,
+                    translation = translation,
+                    reference = reference,
+                    onChunk = { accumulated ->
+                        if (accumulated.isNotBlank()) {
+                            _reflectionState.value = AiReflectionState.Streaming(accumulated)
+                        }
+                    }
+                )
+                if (full.isNotBlank()) {
+                    _reflectionState.value = AiReflectionState.Success(full)
+                } else {
+                    _reflectionState.value = AiReflectionState.Error("No reflection returned. Please try again.")
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_AI_TAG, "Reflection timed out", e)
+                _reflectionState.value = AiReflectionState.Error("Reflection timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_AI_TAG, "Reflection failed", e)
+                _reflectionState.value = AiReflectionState.Error(
+                    e.localizedMessage ?: "Unable to load reflection right now."
+                )
+            }
+        }
+    }
+
+    fun clearReflection() {
+        reflectionJob?.cancel()
+        _reflectionState.value = AiReflectionState.Idle
+    }
+
+    fun generateWeeklyInsight() {
+        insightJob?.cancel()
+        insightJob = viewModelScope.launch {
+            _weeklyInsightState.value = AiPanelState.Loading
+            try {
+                val stats7 = dailyTotals.value.takeLast(7).joinToString(", ") { "${it.dateString}: ${it.totalCount}" }
+                    .ifBlank { "No logged days in the last 7 days yet" }
+                val topDhikrs = typeStats.value.take(4).joinToString(", ") { "${it.dhikrTitle} (${it.totalCount})" }
+                    .ifBlank { "None recorded yet" }
+                val insight = aiRepository.generateWeeklyInsight(
+                    todayTotal = todayTotal.value,
+                    dailyGoal = dailyGoalTarget.value,
+                    currentStreak = streakInfo.value.currentStreak,
+                    longestStreak = streakInfo.value.longestStreak,
+                    lifetimeTotal = lifetimeTotal.value,
+                    recentSevenDaysSummary = stats7,
+                    topDhikrsSummary = topDhikrs
+                )
+                _weeklyInsightState.value = AiPanelState.Success(insight)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(VM_AI_TAG, "Weekly insight timed out", e)
+                _weeklyInsightState.value = AiPanelState.Error("Insight generation timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(VM_AI_TAG, "Weekly insight failed", e)
+                _weeklyInsightState.value = AiPanelState.Error(
+                    e.localizedMessage ?: "Failed to generate weekly reflection."
+                )
+            }
         }
     }
 
